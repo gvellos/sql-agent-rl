@@ -1,0 +1,98 @@
+[
+  {
+    "question_id": 0,
+    "db_id": "shop",
+    "question": "How many customers are there?",
+    "evidence": "",
+    "SQL": "SELECT COUNT(*) FROM customers",
+    "difficulty": "simple"
+  },
+  {
+    "question_id": 1,
+    "db_id": "shop",
+    "question": "How many customers live in Denmark?",
+    "evidence": "",
+    "SQL": "SELECT COUNT(*) FROM customers WHERE country = 'Denmark'",
+    "difficulty": "simple"
+  },
+  {
+    "question_id": 2,
+    "db_id": "shop",
+    "question": "List the names of products in the 'Electronics' category.",
+    "evidence": "",
+    "SQL": "SELECT name FROM products WHERE category = 'Electronics'",
+    "difficulty": "simple"
+  },
+  {
+    "question_id": 3,
+    "db_id": "shop",
+    "question": "What is the most expensive product? Give its name.",
+    "evidence": "",
+    "SQL": "SELECT name FROM products ORDER BY price DESC LIMIT 1",
+    "difficulty": "simple"
+  },
+  {
+    "question_id": 4,
+    "db_id": "shop",
+    "question": "How many orders were placed in 2025?",
+    "evidence": "Order dates are stored as 'YYYY-MM-DD'.",
+    "SQL": "SELECT COUNT(*) FROM orders WHERE strftime('%Y', order_date) = '2025'",
+    "difficulty": "moderate"
+  },
+  {
+    "question_id": 5,
+    "db_id": "shop",
+    "question": "What is the total revenue of all orders?",
+    "evidence": "Revenue = quantity * unit_price over order items.",
+    "SQL": "SELECT SUM(quantity * unit_price) FROM order_items",
+    "difficulty": "moderate"
+  },
+  {
+    "question_id": 6,
+    "db_id": "shop",
+    "question": "Which country's customers placed the most orders?",
+    "evidence": "",
+    "SQL": "SELECT c.country FROM orders o JOIN customers c ON o.customer_id = c.id GROUP BY c.country ORDER BY COUNT(*) DESC LIMIT 1",
+    "difficulty": "moderate"
+  },
+  {
+    "question_id": 7,
+    "db_id": "shop",
+    "question": "What is the average price of products in each category? Return category and average price.",
+    "evidence": "",
+    "SQL": "SELECT category, AVG(price) FROM products GROUP BY category",
+    "difficulty": "moderate"
+  },
+  {
+    "question_id": 8,
+    "db_id": "shop",
+    "question": "Name the customer who spent the most money in total.",
+    "evidence": "Spending = quantity * unit_price over order items.",
+    "SQL": "SELECT c.name FROM customers c JOIN orders o ON o.customer_id = c.id JOIN order_items oi ON oi.order_id = o.id GROUP BY c.id ORDER BY SUM(oi.quantity * oi.unit_price) DESC LIMIT 1",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 9,
+    "db_id": "shop",
+    "question": "Which products have never been ordered? List their names.",
+    "evidence": "",
+    "SQL": "SELECT name FROM products WHERE id NOT IN (SELECT product_id FROM order_items)",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 10,
+    "db_id": "shop",
+    "question": "How many customers placed at least 3 orders?",
+    "evidence": "",
+    "SQL": "SELECT COUNT(*) FROM (SELECT customer_id FROM orders GROUP BY customer_id HAVING COUNT(*) >= 3)",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 11,
+    "db_id": "shop",
+    "question": "What was the total revenue from the 'Books' category in 2024?",
+    "evidence": "Revenue = quantity * unit_price; dates are 'YYYY-MM-DD'.",
+    "SQL": "SELECT SUM(oi.quantity * oi.unit_price) FROM order_items oi JOIN products p ON oi.product_id = p.id JOIN orders o ON oi.order_id = o.id WHERE p.category = 'Books' AND strftime('%Y', o.order_date) = '2024'",
+    "difficulty": "challenging"
+  }
+]

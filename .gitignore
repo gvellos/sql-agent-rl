@@ -6,19 +6,18 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
-# Data & artifacts (versioned with DVC, not git)
-data/raw/*
-data/processed/*
-!data/raw/.gitkeep
-!data/processed/.gitkeep
+# Data: BIRD is downloaded, the small toy DB is committed
+data/*
+!data/toy/
+
+# Outputs
 runs/
+checkpoints/
+wandb/
 mlruns/
 mlflow.db
-mlartifacts/
-*.pt
-*.onnx
-*.engine
-*.mlpackage/
+*.safetensors
+*.gguf
 
 # HPC logs
 training/hpc/logs/

@@ -1,14 +1,9 @@
-# Phase 1: detector training and experiment tracking
-torch>=2.4
-torchvision>=0.19
-ultralytics>=8.3
-mlflow>=2.16
-onnx>=1.16
-onnxruntime>=1.19
-dvc>=3.50
-pyyaml>=6.0
-tqdm>=4.66
+# Agent, environment and evaluation
+anthropic>=0.60      # Claude frontier baseline
+openai>=1.50         # client for OpenAI-compatible servers (vLLM, Ollama) running the open models
 
 # Dev
 pytest>=8.0
 ruff>=0.6
+
+# RL training (GRPO) dependencies are added in Phase 2: see training/README.md
