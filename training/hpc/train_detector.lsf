@@ -1,0 +1,32 @@
+#!/bin/bash
+# DTU HPC (LSF) job: full detector training on one GPU.
+# Submit from the repo root:   bsub < training/hpc/train_detector.lsf
+# Check status:                bstat   |   logs in training/hpc/logs/
+#
+# One-time setup on the cluster (from the repo root):
+#   module load python3/3.12.4 cuda/12.4        # check `module avail` for current versions
+#   python3 -m venv .venv && source .venv/bin/activate
+#   pip install -r requirements.txt
+#   bash scripts/download_deeppcb.sh && python training/data/convert_deeppcb.py
+
+#BSUB -q gpuv100
+#BSUB -J pcb_yolo
+#BSUB -n 4
+#BSUB -gpu "num=1:mode=exclusive_process"
+#BSUB -R "rusage[mem=8GB]"
+#BSUB -R "span[hosts=1]"
+#BSUB -W 06:00
+#BSUB -o training/hpc/logs/%J.out
+#BSUB -e training/hpc/logs/%J.err
+
+mkdir -p training/hpc/logs
+module load python3/3.12.4 cuda/12.4
+source .venv/bin/activate
+
+nvidia-smi
+python training/train_detector.py \
+  --model yolo11s.pt \
+  --epochs 100 \
+  --batch 32 \
+  --device 0 \
+  --name "yolo11s-e100-${LSB_JOBID}"

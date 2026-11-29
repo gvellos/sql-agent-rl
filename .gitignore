@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Data & artifacts (versioned with DVC, not git)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+runs/
+mlruns/
+mlflow.db
+mlartifacts/
+*.pt
+*.onnx
+*.engine
+*.mlpackage/
+
+# HPC logs
+training/hpc/logs/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Secrets
+.env
