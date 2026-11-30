@@ -79,6 +79,15 @@ make eval-hpc                 # in a second terminal (DATA=bird for the benchmar
 bash scripts/hpc.sh stop      # free the GPU when done
 ```
 
+### Looking at results
+
+```bash
+make report                                   # compare all models (latest run each), with 95% CIs
+python -m eval.report failures qwen3          # wrong answers: gold vs agent SQL, stop reason
+python -m eval.report trace qwen3 0           # full agent conversation for question #0
+python -m eval.report compare llama3.2 qwen3  # which questions each model gets right
+```
+
 Each eval run writes `runs/eval/<run>/traces.jsonl` (full agent traces) and `summary.json`.
 
 ## Repo layout

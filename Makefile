@@ -1,4 +1,7 @@
-.PHONY: setup toy bird test lint eval-local eval-claude eval-hpc
+.PHONY: setup toy bird test lint eval-local eval-claude eval-hpc report
+
+report:         ## compare all evaluation runs (see eval/report.py for more views)
+	python -m eval.report
 
 setup:
 	pip install -r requirements.txt
