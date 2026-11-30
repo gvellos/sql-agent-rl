@@ -52,3 +52,12 @@ def test_all_gold_queries_run():
 def test_shaped_reward_prefers_correct_and_short():
     assert shaped_reward(True, True, 3, False) > shaped_reward(True, True, 8, False)
     assert shaped_reward(True, True, 8, False) > shaped_reward(False, True, 2, False)
+
+
+def test_broken_gold_query_raises_gold_error(toy_db):
+    import pytest
+
+    from sql_agent.reward import GoldError
+
+    with pytest.raises(GoldError):
+        execution_match("SELECT 1", "SELECT nonsense FROM nowhere", toy_db)

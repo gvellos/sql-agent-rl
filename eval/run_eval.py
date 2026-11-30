@@ -24,7 +24,7 @@ from sql_agent.agent import run_episode
 from sql_agent.backends import make_backend
 from sql_agent.data import Example, load_examples
 from sql_agent.env import SQLEnv
-from sql_agent.reward import execution_match
+from sql_agent.reward import GoldError, execution_match
 
 DATASETS = {
     "toy": ("data/toy/questions.json", "data/toy/databases"),
@@ -37,17 +37,24 @@ def evaluate_one(backend, ex: Example, max_turns: int) -> dict:
     try:
         t0 = time.monotonic()
         ep = run_episode(backend, env, ex.question, ex.evidence, max_turns=max_turns)
-        correct = execution_match(ep.submitted_sql, ex.gold_sql, ex.db_path)
-        # Diagnostic only: would the last working query have been right? Separates
-        # "can't write the SQL" from "wrote it but didn't follow the submit protocol".
-        last_ok_correct = execution_match(ep.last_ok_sql, ex.gold_sql, ex.db_path)
+        try:
+            correct = execution_match(ep.submitted_sql, ex.gold_sql, ex.db_path)
+            # Diagnostic only: would the last working query have been right? Separates
+            # "can't write the SQL" from "wrote it but didn't follow the submit protocol".
+            last_ok_correct = execution_match(ep.last_ok_sql, ex.gold_sql, ex.db_path)
+            gold_error = None
+        except GoldError as e:  # broken reference query: excluded from the scores
+            correct = last_ok_correct = False
+            gold_error = str(e)
         return {"id": ex.id, "db_id": ex.db_id, "difficulty": ex.difficulty, "gold_sql": ex.gold_sql,
-                "correct": correct, "last_ok_correct": last_ok_correct,"seconds": round(time.monotonic() - t0, 2), **ep.to_dict()}
+                "correct": correct, "last_ok_correct": last_ok_correct, "gold_error": gold_error,
+                "seconds": round(time.monotonic() - t0, 2), **ep.to_dict()}
     finally:
         env.close()
 
 
-def summarise(results: list[dict]) -> dict:
+def summarise(all_results: list[dict]) -> dict:
+    results = [r for r in all_results if not r.get("gold_error")]
     n = len(results)
     by_diff: dict[str, list[bool]] = defaultdict(list)
     for r in results:
@@ -63,6 +70,7 @@ def summarise(results: list[dict]) -> dict:
         "avg_output_tokens": round(sum(r["output_tokens"] for r in results) / max(n, 1)),
         "avg_seconds": round(sum(r["seconds"] for r in results) / max(n, 1), 2),
         "stop_reasons": dict(Counter(r["stop"] for r in results)),
+        "excluded_gold_errors": len(all_results) - n,
     }
 
 

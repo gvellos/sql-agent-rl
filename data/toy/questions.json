@@ -50,9 +50,9 @@
   {
     "question_id": 6,
     "db_id": "shop",
-    "question": "Which country's customers placed the most orders?",
+    "question": "Which country's customers placed the most orders? If several countries are tied, list all of them.",
     "evidence": "",
-    "SQL": "SELECT c.country FROM orders o JOIN customers c ON o.customer_id = c.id GROUP BY c.country ORDER BY COUNT(*) DESC LIMIT 1",
+    "SQL": "WITH counts AS (SELECT c.country, COUNT(*) AS n FROM orders o JOIN customers c ON o.customer_id = c.id GROUP BY c.country) SELECT country FROM counts WHERE n = (SELECT MAX(n) FROM counts)",
     "difficulty": "moderate"
   },
   {

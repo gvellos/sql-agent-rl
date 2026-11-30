@@ -25,9 +25,9 @@ QUESTIONS = [
      "SELECT COUNT(*) FROM orders WHERE strftime('%Y', order_date) = '2025'", "moderate"),
     ("What is the total revenue of all orders?", "Revenue = quantity * unit_price over order items.",
      "SELECT SUM(quantity * unit_price) FROM order_items", "moderate"),
-    ("Which country's customers placed the most orders?", "",
-     ("SELECT c.country FROM orders o JOIN customers c ON o.customer_id = c.id "
-      "GROUP BY c.country ORDER BY COUNT(*) DESC LIMIT 1"), "moderate"),
+    ("Which country's customers placed the most orders? If several countries are tied, list all of them.", "",
+     ("WITH counts AS (SELECT c.country, COUNT(*) AS n FROM orders o JOIN customers c ON o.customer_id = c.id "
+      "GROUP BY c.country) SELECT country FROM counts WHERE n = (SELECT MAX(n) FROM counts)"), "moderate"),
     ("What is the average price of products in each category? Return category and average price.", "",
      "SELECT category, AVG(price) FROM products GROUP BY category", "moderate"),
     ("Name the customer who spent the most money in total.", "Spending = quantity * unit_price over order items.",
