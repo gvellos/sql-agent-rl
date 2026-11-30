@@ -3,21 +3,24 @@
 # the GPU job serves the model with vLLM, and an SSH tunnel exposes it at localhost:8000.
 #
 #   bash scripts/hpc.sh login     # 1. log in once (passphrase + DTU password); reused for 8 h
-#   bash scripts/hpc.sh serve     # 2. submit the GPU job that serves the model
-#   bash scripts/hpc.sh status    #    job state + last log lines (or: wait, until "ready")
-#   bash scripts/hpc.sh tunnel    # 3. forward localhost:8000 -> GPU node (keep it open)
-#   make eval-hpc                 # 4. in another terminal: run the evaluation
-#   bash scripts/hpc.sh stop      # 5. cancel the job when done (frees the GPU)
+#   bash scripts/hpc.sh serve     # 2. submit a batch GPU job (waits in the queue)
+#   bash scripts/hpc.sh serve-i   #    and/or: interactive GPU (no queue, shared GPU; keep it running)
+#   bash scripts/hpc.sh race      # 3. wait for the first job that answers, cancel the others
+#   bash scripts/hpc.sh tunnel    # 4. forward localhost:8000 -> that GPU node
+#   make eval-hpc                 # 5. run the evaluation
+#   bash scripts/hpc.sh stop      # 6. cancel all serving jobs (frees the GPUs)
+#   bash scripts/hpc.sh status    #    any time: jobs, ready servers, latest log lines
 #
 # Storage: the job installs vLLM and downloads the model to the GPU node's temporary disk,
 # deleted when the job ends, so your HPC quota is not used. Optional: `setup` makes a
 # persistent install (~30 GB in scratch) so jobs start ~5-10 min faster.
 #
-# Settings (override as env vars): HPC_HOST, MODEL, SERVED_NAME, QUEUE, WALLTIME, PORT
+# Settings (env vars): HPC_HOST, MODEL, SERVED_NAME, QUEUE, WALLTIME, PORT,
+#                      IQUEUE, IPORT, GPU_UTIL (interactive mode; no walltime: DTU rejects -W there)
 set -euo pipefail
 
 HPC_HOST="${HPC_HOST:-login.hpc.dtu.dk}"
-QUEUE="${QUEUE:-gpuv100}"                  # many GPUs, short waits; gpua40 / gpul40s fit the 32B model
+QUEUE="${QUEUE:-gpuv100}"                  # many GPUs; gpua40 / gpul40s fit the 32B model
 if [[ "$QUEUE" == gpuv100* ]]; then
   # V100 (32 GB, compute capability 7.0) can't run AWQ models: use a smaller model at fp16.
   MODEL="${MODEL:-Qwen/Qwen3-8B}"           # ~16 GB in fp16
@@ -27,21 +30,38 @@ else
   SERVED_NAME="${SERVED_NAME:-qwen3-32b}"
 fi
 WALLTIME="${WALLTIME:-04:00}"
-PORT="${PORT:-8000}"
+PORT="${PORT:-8000}"                       # port on the GPU node (batch jobs)
+IQUEUE="${IQUEUE:-gpua100i}"               # interactive queues students may use: gpua100i, gpuv100i
+IPORT="${IPORT:-8011}"                     # shared nodes: avoid the common 8000
+GPU_UTIL="${GPU_UTIL:-0.35}"               # share of GPU memory on shared interactive GPUs
+IMAX_LEN="${IMAX_LEN:-16384}"              # smaller KV cache on a shared GPU
+# Same settings as DTU's own a100sh / voltash wrappers (2 shared GPUs per interactive node).
+case "$IQUEUE" in
+  gpua100i) IAPP=amperesh ;;
+  *)        IAPP=voltash ;;
+esac
+LOCAL_PORT="${LOCAL_PORT:-8000}"           # port on this laptop (what the eval uses)
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CM_PATH="$HOME/.ssh/cm-sql-agent-rl-%r@%h:%p"
 SSH_OPTS=(-o ControlMaster=auto -o "ControlPath=$CM_PATH" -o ControlPersist=8h)
+JOB_PREFIX="sql-agent-vllm"
 
 # Run through a login shell so the LSF commands (bsub, bjobs, bkill) are on PATH.
 remote() { ssh "${SSH_OPTS[@]}" -o BatchMode=yes -o LogLevel=ERROR "$HPC_HOST" "bash -lc $(printf '%q' "$*")"; }
 
+logged_in() { ssh "${SSH_OPTS[@]}" -O check "$HPC_HOST" 2>/dev/null; }
 need_login() {
-  if ! ssh "${SSH_OPTS[@]}" -O check "$HPC_HOST" 2>/dev/null; then
-    echo "Not logged in to $HPC_HOST. Run first:  bash scripts/hpc.sh login" >&2
-    exit 1
-  fi
+  logged_in || { echo "Not logged in to $HPC_HOST. Run first:  bash scripts/hpc.sh login" >&2; exit 1; }
 }
+
+# Remote snippets. Server files: ~/.sql-agent-rl/server.<jobid> = "<node> <jobid> <port>"
+# (older jobs wrote ~/.sql-agent-rl/server = "<node> <jobid>", port 8000).
+LIST_JOBS="bjobs -noheader -o 'jobid stat queue job_name:40' 2>/dev/null | awk '\$4 ~ /^$JOB_PREFIX/'"
+FIND_READY='for f in $HOME/.sql-agent-rl/server $HOME/.sql-agent-rl/server.*; do
+  [ -f "$f" ] || continue; read -r node job port < "$f"; port=${port:-8000}
+  curl -sf -m 5 "http://$node:$port/v1/models" >/dev/null && { echo "READY $node $job $port"; exit 0; }
+done; exit 0'
 
 case "${1:-}" in
   login)
@@ -59,44 +79,73 @@ case "${1:-}" in
     need_login
     remote "mkdir -p \$HOME/.sql-agent-rl/logs && MODEL='$MODEL' SERVED_NAME='$SERVED_NAME' PORT='$PORT' \
       bsub -q '$QUEUE' -W '$WALLTIME' -o \"\$HOME/.sql-agent-rl/logs/%J.out\"" < "$HERE/hpc/serve_vllm.lsf"
-    echo "Submitted. Check progress with:  bash scripts/hpc.sh status"
+    echo "Submitted. Then:  bash scripts/hpc.sh race"
+    ;;
+
+  serve-i)
+    # Interactive GPU: starts without queueing, but the job lives only as long as this command.
+    need_login
+    remote "mkdir -p \$HOME/.sql-agent-rl/logs && cat > \$HOME/.sql-agent-rl/serve_vllm.sh" \
+      < "$HERE/hpc/serve_vllm.lsf"
+    echo "Starting $MODEL on interactive queue $IQUEUE (GPU memory share $GPU_UTIL). Keep this running."
+    remote "export ESUB_BYPASS=1 ESUB_QUIET=1 DCCGPU=\$((\$(id -u) % 2));
+      MODEL='$MODEL' SERVED_NAME='$SERVED_NAME' PORT='$IPORT' GPU_UTIL='$GPU_UTIL' MAX_LEN='$IMAX_LEN' \
+      bsub -I -q '$IQUEUE' -app '$IAPP' -gpu 'num=2:mode=shared' -J '$JOB_PREFIX-i' \
+           bash \$HOME/.sql-agent-rl/serve_vllm.sh"
     ;;
 
   status)
     need_login
-    remote 'bjobs -w -J sql-agent-vllm 2>&1; echo;
-            f=$(ls -t $HOME/.sql-agent-rl/logs/*.out 2>/dev/null | head -1);
-            [ -n "$f" ] && { echo "== $f"; tail -n 15 "$f"; };
-            [ -f $HOME/.sql-agent-rl/server ] && { echo; echo "server: $(cat $HOME/.sql-agent-rl/server)"; }'
+    remote "echo 'JOBID STAT QUEUE NAME'; $LIST_JOBS; echo;
+            $FIND_READY" | sed 's/^READY/ready:/'
+    remote 'f=$(ls -t $HOME/.sql-agent-rl/logs/*.out 2>/dev/null | head -1);
+            [ -n "$f" ] && { echo "== $f"; tail -n 8 "$f"; }; true'
     ;;
 
-  wait)
-    # Poll every minute until the server is ready. Exit codes: 0 ready, 1 job gone, 2 login lost.
+  race|wait)
+    # Poll every minute until any serving job answers; cancel the others.
+    # Exit codes: 0 ready, 1 no job left, 2 login lost.
     while true; do
-      if ! ssh "${SSH_OPTS[@]}" -O check "$HPC_HOST" 2>/dev/null; then
-        echo "LOGIN LOST: run 'bash scripts/hpc.sh login' again (the job keeps running)."; exit 2
+      logged_in || { echo "LOGIN LOST: run 'bash scripts/hpc.sh login' again (batch jobs keep running)."; exit 2; }
+      ready=$(remote "$FIND_READY") || { sleep 60; continue; }
+      if [[ "$ready" == READY* ]]; then
+        read -r _ NODE JOB P <<<"$ready"
+        echo "READY: job $JOB on $NODE:$P"
+        others=$(remote "$LIST_JOBS" | awk -v keep="$JOB" '$1 != keep {print $1}' | tr '\n' ' ')
+        if [ -n "${others// }" ]; then
+          echo "Cancelling the other jobs: $others"
+          remote "bkill $others >/dev/null 2>&1 || true"
+        fi
+        remote "echo '$NODE $JOB $P' > \$HOME/.sql-agent-rl/active"
+        exit 0
       fi
-      out=$(remote 'bjobs -w -J sql-agent-vllm 2>&1;
-                    f=$(ls -t $HOME/.sql-agent-rl/logs/*.out 2>/dev/null | head -1);
-                    [ -n "$f" ] && tail -n 40 "$f"') || { sleep 60; continue; }
-      if grep -q "=== ready" <<<"$out"; then echo "READY"; tail -n 5 <<<"$out"; exit 0; fi
-      if ! grep -qE " (PEND|RUN) " <<<"$out"; then echo "JOB ENDED"; tail -n 40 <<<"$out"; exit 1; fi
-      echo "$(date +%H:%M) $(grep -oE ' (PEND|RUN) ' <<<"$out" | head -1)"
+      jobs=$(remote "$LIST_JOBS") || { sleep 60; continue; }
+      if [ -z "$jobs" ]; then echo "NO JOBS LEFT (they ended or failed). See: bash scripts/hpc.sh status"; exit 1; fi
+      echo "$(date +%H:%M) waiting: $(awk '{printf "%s(%s,%s) ", $1, $3, $2}' <<<"$jobs")"
       sleep 60
     done
     ;;
 
   tunnel)
     need_login
-    read -r NODE JOB < <(remote 'cat $HOME/.sql-agent-rl/server 2>/dev/null') || true
-    if [ -z "${NODE:-}" ]; then echo "No running server found. Run 'serve' and wait for it." >&2; exit 1; fi
-    echo "Tunnel: localhost:$PORT -> $NODE:$PORT (job $JOB). Leave this open; Ctrl-C to close."
-    ssh "${SSH_OPTS[@]}" -N -L "$PORT:$NODE:$PORT" "$HPC_HOST"
+    read -r NODE JOB P < <(remote 'cat $HOME/.sql-agent-rl/active 2>/dev/null') || true
+    if [ -z "${NODE:-}" ]; then echo "No active server yet. Run:  bash scripts/hpc.sh race" >&2; exit 1; fi
+    echo "Tunnel: localhost:$LOCAL_PORT -> $NODE:$P (job $JOB)."
+    # With a shared login connection the forward is handed to it and this returns immediately.
+    ssh "${SSH_OPTS[@]}" -N -L "$LOCAL_PORT:$NODE:$P" "$HPC_HOST"
     ;;
 
   stop)
     need_login
-    remote 'bkill -J sql-agent-vllm 2>&1 || true; rm -f $HOME/.sql-agent-rl/server'
+    read -r NODE _ P < <(remote 'cat $HOME/.sql-agent-rl/active 2>/dev/null') || true
+    ids=$(remote "$LIST_JOBS" | awk '{print $1}' | tr '\n' ' ')
+    if [ -n "${ids// }" ]; then remote "bkill $ids"; else echo "No serving jobs."; fi
+    remote 'rm -f $HOME/.sql-agent-rl/server $HOME/.sql-agent-rl/server.* $HOME/.sql-agent-rl/active'
+    # Remove the tunnel's port forward, so the next `tunnel` can use the local port again.
+    if [ -n "${NODE:-}" ]; then
+      ssh "${SSH_OPTS[@]}" -O cancel -L "$LOCAL_PORT:$NODE:$P" "$HPC_HOST" 2>/dev/null && echo "Tunnel closed."
+    fi
+    true
     ;;
 
   logout)
@@ -104,5 +153,5 @@ case "${1:-}" in
     ;;
 
   *)
-    sed -n '2,18p' "$0"; exit 1 ;;
+    sed -n '2,20p' "$0"; exit 1 ;;
 esac

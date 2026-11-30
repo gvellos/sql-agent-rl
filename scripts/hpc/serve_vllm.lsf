@@ -1,6 +1,7 @@
 #!/bin/bash
 # GPU job that serves an open model with vLLM (OpenAI-compatible API + tool calling).
-# Submitted by `scripts/hpc.sh serve`, which sets the queue, walltime and log path.
+# Submitted by `scripts/hpc.sh serve` (batch: queue, walltime, log path) or run by
+# `scripts/hpc.sh serve-i` (interactive queue; then the #BSUB lines are passed on the command line).
 #
 # Storage: by default NOTHING is kept on your HPC quota. vLLM and the model weights go to the
 # GPU node's temporary disk and are deleted when the job ends (costs ~5-10 min per start).
@@ -15,7 +16,12 @@ set -euo pipefail
 MODEL="${MODEL:-Qwen/Qwen3-32B-AWQ}"
 SERVED_NAME="${SERVED_NAME:-qwen3-32b}"
 PORT="${PORT:-8000}"
+GPU_UTIL="${GPU_UTIL:-0.90}"     # lower it (e.g. 0.35) on shared interactive GPUs
+MAX_LEN="${MAX_LEN:-32768}"      # max tokens per conversation (KV cache must fit in GPU_UTIL)
+# Interactive nodes share 2 GPUs between users; DTU assigns each user one of them (DCCGPU).
+[ -n "${DCCGPU:-}" ] && export CUDA_VISIBLE_DEVICES="$DCCGPU"
 STATE="$HOME/.sql-agent-rl"
+SERVER_FILE="$STATE/server.$LSB_JOBID"   # one file per job, so several jobs can race
 
 BASE="$(cat "$STATE/base" 2>/dev/null || true)"
 if [ -n "$BASE" ] && [ -x "$BASE/venv/bin/vllm" ]; then
@@ -25,7 +31,7 @@ if [ -n "$BASE" ] && [ -x "$BASE/venv/bin/vllm" ]; then
 else
   WORK="${TMPDIR:-/tmp}/sql-agent-rl-$LSB_JOBID"
   mkdir -p "$WORK"
-  trap 'rm -rf "$WORK"; rm -f "$STATE/server"' EXIT
+  trap 'rm -rf "$WORK"; rm -f "$SERVER_FILE"' EXIT
   echo "Temporary install in $WORK (deleted when the job ends)"
   df -h "$WORK" | tail -1
   FREE_GB=$(df -Pk "$WORK" | awk 'NR==2 {print int($4/1048576)}')
@@ -43,9 +49,9 @@ else
   uv pip install -q --python "$WORK/venv/bin/python" vllm
   VLLM="$WORK/venv/bin/vllm"
 fi
-[ -z "${WORK:-}" ] && trap 'rm -f "$STATE/server"' EXIT
+[ -z "${WORK:-}" ] && trap 'rm -f "$SERVER_FILE"' EXIT
 
-echo "$(hostname) $LSB_JOBID" > "$STATE/server"
+echo "$(hostname) $LSB_JOBID $PORT" > "$SERVER_FILE"
 nvidia-smi --query-gpu=name,memory.total,compute_cap --format=csv
 
 # GPUs older than Ampere (e.g. V100, compute capability 7.0) have no bfloat16: use float16.
@@ -61,7 +67,7 @@ echo "dtype: $DTYPE"
   --served-model-name "$SERVED_NAME" \
   --host 0.0.0.0 --port "$PORT" \
   --dtype "$DTYPE" \
-  --max-model-len 32768 \
-  --gpu-memory-utilization 0.90 \
+  --max-model-len "$MAX_LEN" \
+  --gpu-memory-utilization "$GPU_UTIL" \
   --enable-auto-tool-choice --tool-call-parser hermes \
   --reasoning-parser qwen3

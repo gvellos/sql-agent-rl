@@ -27,19 +27,38 @@ The **same environment, tools and turn limit** are used for baselines, evaluatio
 
 ## Results so far
 
-| Model | Data | Execution accuracy | Last working query correct | Submit rate |
-|---|---|---|---|---|
-| Llama 3.2 3B (untrained, via Ollama) | toy (12 q) | 0.0% | 25.0% | 0% |
-| Qwen3-32B-AWQ (vLLM on DTU HPC, A40) | toy (12 q) | 83.3% | 83.3% | 100% |
+### BIRD dev (fixed random sample of 200 questions, seed 42)
 
-The untrained small model can sometimes write the right query, but it never follows the agent protocol (it answers in text instead of calling `submit_answer`). That's the gap RL is meant to close.
-Qwen3-32B follows the protocol every time; its two misses returned the right answer plus an extra column, which strict execution match counts as wrong.
-Toy numbers only check the pipeline (12 questions ≈ ±25%); real comparisons use BIRD dev.
+| Model | Execution accuracy | Simple / Moderate / Challenging | Submit rate | Turns | Tokens / question |
+|---|---|---|---|---|---|
+| **Qwen3-4B** (untrained; vLLM on DTU HPC, A100) | **44.0% ± 7** | 54.9% / 27.9% / 23.5% | 85% | 5.3 | 9.4k |
+
+Where the untrained 4B agent loses points (share of all 200 questions):
+
+| Failure | Share |
+|---|---|
+| right shape, wrong values (logic, misused hint) | 19.0% |
+| answered in text, never submitted | 13.5% |
+| ran out of turns (10) | 1.5% |
+| wrong number of rows (filter / join / LIMIT) | 9.0% |
+| right answer plus extra columns | 6.5% |
+| different columns | 6.5% |
+
+About a third of the errors (not submitting, extra columns) are about following the agent protocol, not about SQL knowledge. RL should fix those cheaply first.
+
+### Toy database (12 questions, pipeline check only, ≈ ±25%)
+
+| Model | Execution accuracy | Last working query correct | Submit rate |
+|---|---|---|---|
+| Llama 3.2 3B (untrained, via Ollama) | 0.0% | 25.0% | 0% |
+| Qwen3-32B-AWQ (vLLM on DTU HPC, A40) | 83.3% | 83.3% | 100% |
+
+Llama can sometimes write the right query but never follows the agent protocol. Qwen3-32B's two misses returned the right answer plus an extra column, which strict execution match counts as wrong.
 
 ## Roadmap
 
 - [x] **Phase 1a**: read-only SQL environment, tools, execution-match reward, agent loop, eval harness
-- [ ] **Phase 1b** (W1–2): BIRD dev baselines: untrained small model vs frontier model (Claude)
+- [ ] **Phase 1b** (W1–2): BIRD dev baselines: ✅ Qwen3-4B (44.0%), next: Qwen3-32B on the same 200 questions
 - [ ] **Phase 2** (W3–6): GRPO training on DTU HPC (TRL / verl + vLLM), optional SFT warm-start, reward ablations
 - [ ] **Phase 3** (W7–8): Kubernetes: model serving, agent API, sandboxed SQL executors, chat UI
 - [ ] **Phase 4** (W9–10): eval jobs + MLflow registry with promotion gate, small/large model router, Grafana
@@ -72,12 +91,15 @@ so no HPC storage quota is used.
 
 ```bash
 bash scripts/hpc.sh login     # once: SSH key passphrase + DTU password (reused for 8 h)
-bash scripts/hpc.sh serve     # submit GPU job (default: Qwen3-8B on gpuv100; QUEUE=gpua40 for Qwen3-32B)
-bash scripts/hpc.sh status    # wait until the log says "ready"
-bash scripts/hpc.sh tunnel    # keep open: localhost:8000 -> GPU node
-make eval-hpc                 # in a second terminal (DATA=bird for the benchmark)
-bash scripts/hpc.sh stop      # free the GPU when done
+bash scripts/hpc.sh serve     # batch GPU job (default: Qwen3-8B on gpuv100; QUEUE=gpua40 for Qwen3-32B)
+bash scripts/hpc.sh serve-i   # and/or interactive GPU: no queue, shared A100; keep it running
+bash scripts/hpc.sh race      # use the first job that answers, cancel the others
+bash scripts/hpc.sh tunnel    # localhost:8000 -> that GPU node
+make eval-hpc DATA=bird SAMPLE=200
+bash scripts/hpc.sh stop      # free the GPU(s) and close the tunnel
 ```
+
+Example (the Qwen3-4B baseline above): `MODEL=Qwen/Qwen3-4B SERVED_NAME=qwen3-4b bash scripts/hpc.sh serve-i`.
 
 ### Looking at results
 

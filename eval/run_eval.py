@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -25,6 +26,8 @@ from sql_agent.backends import make_backend
 from sql_agent.data import Example, load_examples
 from sql_agent.env import SQLEnv
 from sql_agent.reward import GoldError, execution_match
+
+SAMPLE_SEED = 42
 
 DATASETS = {
     "toy": ("data/toy/questions.json", "data/toy/databases"),
@@ -79,7 +82,9 @@ def main() -> None:
     ap.add_argument("--backend", choices=["openai", "claude"], required=True)
     ap.add_argument("--model", required=True)
     ap.add_argument("--data", choices=list(DATASETS), default="toy")
-    ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--limit", type=int, default=None, help="first N questions")
+    ap.add_argument("--sample", type=int, default=None,
+                    help="random N questions, the same N for every model (fixed seed)")
     ap.add_argument("--max-turns", type=int, default=10)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out", type=Path, default=Path("runs/eval"))
@@ -87,9 +92,13 @@ def main() -> None:
 
     questions, db_root = DATASETS[args.data]
     examples = load_examples(questions, db_root, limit=args.limit)
+    if args.sample and args.sample < len(examples):
+        examples = random.Random(SAMPLE_SEED).sample(examples, args.sample)
     backend = make_backend(args.backend, args.model)
 
-    run_dir = args.out / f"{time.strftime('%Y%m%d-%H%M%S')}_{args.data}_{args.model.replace('/', '_')}"
+    subset = f"s{args.sample}" if args.sample else (f"n{args.limit}" if args.limit else "all")
+    run_dir = (args.out / f"{time.strftime('%Y%m%d-%H%M%S')}_{args.data}-{subset}_"
+                          f"{args.model.replace('/', '_')}")
     run_dir.mkdir(parents=True, exist_ok=True)
     print(f"Evaluating {backend.name} on {len(examples)} {args.data} questions -> {run_dir}")
 
