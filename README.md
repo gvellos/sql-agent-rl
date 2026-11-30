@@ -30,8 +30,11 @@ The **same environment, tools and turn limit** are used for baselines, evaluatio
 | Model | Data | Execution accuracy | Last working query correct | Submit rate |
 |---|---|---|---|---|
 | Llama 3.2 3B (untrained, via Ollama) | toy (12 q) | 0.0% | 25.0% | 0% |
+| Qwen3-32B-AWQ (vLLM on DTU HPC, A40) | toy (12 q) | 83.3% | 83.3% | 100% |
 
 The untrained small model can sometimes write the right query, but it never follows the agent protocol (it answers in text instead of calling `submit_answer`). That's the gap RL is meant to close.
+Qwen3-32B follows the protocol every time; its two misses returned the right answer plus an extra column, which strict execution match counts as wrong.
+Toy numbers only check the pipeline (12 questions ≈ ±25%); real comparisons use BIRD dev.
 
 ## Roadmap
 
@@ -59,6 +62,21 @@ python -m eval.run_eval --backend claude --model claude-opus-5-5 --data bird --l
 
 # any OpenAI-compatible server, e.g. vLLM serving your trained checkpoint
 OPENAI_BASE_URL=http://localhost:8000/v1 python -m eval.run_eval --backend openai --model <name> --data bird
+```
+
+### Large open model on DTU HPC (free, repo stays on the laptop)
+
+The model runs on an HPC GPU with vLLM; the agent and evaluation run locally through an SSH tunnel.
+vLLM and the model weights live on the GPU node's temporary disk and are deleted when the job ends,
+so no HPC storage quota is used.
+
+```bash
+bash scripts/hpc.sh login     # once: SSH key passphrase + DTU password (reused for 8 h)
+bash scripts/hpc.sh serve     # submit GPU job (default: Qwen3-8B on gpuv100; QUEUE=gpua40 for Qwen3-32B)
+bash scripts/hpc.sh status    # wait until the log says "ready"
+bash scripts/hpc.sh tunnel    # keep open: localhost:8000 -> GPU node
+make eval-hpc                 # in a second terminal (DATA=bird for the benchmark)
+bash scripts/hpc.sh stop      # free the GPU when done
 ```
 
 Each eval run writes `runs/eval/<run>/traces.jsonl` (full agent traces) and `summary.json`.

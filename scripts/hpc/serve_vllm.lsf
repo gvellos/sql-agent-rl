@@ -1,0 +1,67 @@
+#!/bin/bash
+# GPU job that serves an open model with vLLM (OpenAI-compatible API + tool calling).
+# Submitted by `scripts/hpc.sh serve`, which sets the queue, walltime and log path.
+#
+# Storage: by default NOTHING is kept on your HPC quota. vLLM and the model weights go to the
+# GPU node's temporary disk and are deleted when the job ends (costs ~5-10 min per start).
+# If you ran the optional `scripts/hpc.sh setup`, the persistent install is used instead.
+#BSUB -J sql-agent-vllm
+#BSUB -n 4
+#BSUB -gpu "num=1:mode=exclusive_process"
+#BSUB -R "rusage[mem=16GB]"
+#BSUB -R "span[hosts=1]"
+
+set -euo pipefail
+MODEL="${MODEL:-Qwen/Qwen3-32B-AWQ}"
+SERVED_NAME="${SERVED_NAME:-qwen3-32b}"
+PORT="${PORT:-8000}"
+STATE="$HOME/.sql-agent-rl"
+
+BASE="$(cat "$STATE/base" 2>/dev/null || true)"
+if [ -n "$BASE" ] && [ -x "$BASE/venv/bin/vllm" ]; then
+  echo "Using persistent install in $BASE"
+  VLLM="$BASE/venv/bin/vllm"
+  export HF_HOME="$BASE/hf-cache"
+else
+  WORK="${TMPDIR:-/tmp}/sql-agent-rl-$LSB_JOBID"
+  mkdir -p "$WORK"
+  trap 'rm -rf "$WORK"; rm -f "$STATE/server"' EXIT
+  echo "Temporary install in $WORK (deleted when the job ends)"
+  df -h "$WORK" | tail -1
+  FREE_GB=$(df -Pk "$WORK" | awk 'NR==2 {print int($4/1048576)}')
+  if [ "$FREE_GB" -lt 35 ]; then
+    echo "ERROR: only ${FREE_GB} GB free on the node's temporary disk; need ~35 GB." >&2
+    echo "Try a smaller model: MODEL=Qwen/Qwen3-8B-AWQ SERVED_NAME=qwen3-8b bash scripts/hpc.sh serve" >&2
+    exit 1
+  fi
+
+  export UV_INSTALL_DIR="$WORK/bin" UV_CACHE_DIR="$WORK/uv-cache" HF_HOME="$WORK/hf-cache"
+  export UV_NO_MODIFY_PATH=1 PATH="$WORK/bin:$PATH"
+  echo "Installing uv + vLLM ..."
+  curl -LsSf https://astral.sh/uv/install.sh | sh
+  uv venv -q --python 3.12 "$WORK/venv"
+  uv pip install -q --python "$WORK/venv/bin/python" vllm
+  VLLM="$WORK/venv/bin/vllm"
+fi
+[ -z "${WORK:-}" ] && trap 'rm -f "$STATE/server"' EXIT
+
+echo "$(hostname) $LSB_JOBID" > "$STATE/server"
+nvidia-smi --query-gpu=name,memory.total,compute_cap --format=csv
+
+# GPUs older than Ampere (e.g. V100, compute capability 7.0) have no bfloat16: use float16.
+CC=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1 | tr -d '.')
+DTYPE=auto; [ "${CC:-80}" -lt 80 ] && DTYPE=half
+echo "dtype: $DTYPE"
+
+# Prints "ready" once the API answers, so `scripts/hpc.sh status` shows when to open the tunnel.
+( until curl -sf "localhost:$PORT/v1/models" >/dev/null; do sleep 10; done
+  echo "=== ready: $SERVED_NAME on $(hostname):$PORT ===" ) &
+
+"$VLLM" serve "$MODEL" \
+  --served-model-name "$SERVED_NAME" \
+  --host 0.0.0.0 --port "$PORT" \
+  --dtype "$DTYPE" \
+  --max-model-len 32768 \
+  --gpu-memory-utilization 0.90 \
+  --enable-auto-tool-choice --tool-call-parser hermes \
+  --reasoning-parser qwen3
