@@ -19,7 +19,8 @@
 # GRPO training (Phase 2), also as a batch job:
 #   SPLIT=train bash scripts/hpc.sh data                   # once: BIRD train (~30 GB) on scratch
 #   TRAIN_ARGS="--steps 200" bash scripts/hpc.sh train     # RUN=<name> resumes a run
-#   LORA=<run> DATA=bird SAMPLE=200 NO_THINK=1 bash scripts/hpc.sh eval   # score the trained adapter
+#   LORA=<run> DATA=bird SAMPLE=200 NO_THINK=1 bash scripts/hpc.sh eval   # score every checkpoint
+#   (STEPS="0 100 200" for some of them; then: python -m eval.report train <run>)
 #
 # Storage: the job installs vLLM and downloads the model to the GPU node's temporary disk,
 # deleted when the job ends, so your HPC quota is not used. Optional: `setup` makes a
@@ -27,7 +28,7 @@
 #
 # Settings (env vars): HPC_HOST, MODEL, SERVED_NAME, QUEUE, WALLTIME, PORT,
 #                      IQUEUE, IPORT, GPU_UTIL (interactive mode; no walltime: DTU rejects -W there),
-#                      QUEUES, DATA, SAMPLE, RESUME, NO_THINK, LORA (eval), RUN, TRAIN_ARGS (train)
+#                      QUEUES, DATA, SAMPLE, RESUME, NO_THINK, LORA, STEPS (eval), RUN, TRAIN_ARGS (train)
 set -euo pipefail
 
 HPC_HOST="${HPC_HOST:-login.hpc.dtu.dk}"
@@ -140,11 +141,27 @@ case "${1:-}" in
     fi
     TAG="$(date +%Y%m%d-%H%M%S)"; upload_code "$TAG"
     EVAL_ARGS="--data $DATA${SAMPLE:+ --sample $SAMPLE}${LIMIT:+ --limit $LIMIT}${NO_THINK:+ --no-think}"
-    # LORA=<train run>[/<checkpoint dir>]: evaluate a trained adapter on top of MODEL.
-    LORA_PATH=""
+    # LORA=<train run>: evaluate its saved checkpoints (every 10 steps; STEPS="50 200" for some),
+    # all served by one vLLM and scored one after another. Step 0 = the untrained base model.
+    # LORA=<train run>/<adapter dir>: one specific adapter.
+    LORA_MODULES="" EVAL_MODELS=""
     if [ -n "${LORA:-}" ]; then
-      LORA_PATH="$BASE/runs/train/$LORA"; [[ "$LORA" == */* ]] || LORA_PATH="$LORA_PATH/checkpoint/adapter"
-      remote "[ -f '$LORA_PATH/adapter_config.json' ]" || { echo "No adapter at $LORA_PATH" >&2; exit 1; }
+      if [[ "$LORA" == */* ]]; then
+        path="$BASE/runs/train/$LORA"
+        remote "[ -f '$path/adapter_config.json' ]" || { echo "No adapter at $path" >&2; exit 1; }
+        LORA_MODULES="${LORA//\//-}=$path"; EVAL_MODELS="${LORA//\//-}"
+      else
+        saved=$(remote "ls -d '$BASE/runs/train/$LORA'/adapters/step_* 2>/dev/null" | sed 's/.*step_//' | sort -n)
+        [ -n "$saved" ] || { echo "No saved adapters in runs/train/$LORA on the HPC" >&2; exit 1; }
+        kept=$(awk '$1 % 10 == 0' <<<"$saved")   # others are temporary while a run is training
+        for st in ${STEPS:-$kept}; do
+          grep -qx "$st" <<<"$saved" || { echo "No adapter for step $st (saved: $(echo $saved))" >&2; exit 1; }
+          if [ "$st" = 0 ]; then EVAL_MODELS+="$SERVED_NAME "; continue; fi
+          LORA_MODULES+="$LORA-step$st=$BASE/runs/train/$LORA/adapters/step_$st "
+          EVAL_MODELS+="$LORA-step$st "
+        done
+      fi
+      echo "Checkpoints to evaluate: $EVAL_MODELS"
     fi
     if [ -n "${RESUME:-}" ]; then
       RUN="$(basename "$RESUME")"
@@ -156,7 +173,7 @@ case "${1:-}" in
     echo "Eval $TAG: $MODEL, $EVAL_ARGS"
     for q in $QUEUES; do
       job_script "$HERE/hpc/serve_vllm.lsf" MODEL="$MODEL" SERVED_NAME="$SERVED_NAME" PORT="$PORT" \
-                 EVAL_ARGS="$EVAL_ARGS" EVAL_TAG="$TAG" CODE_DIR="$CODE" LORA_PATH="$LORA_PATH" \
+                 EVAL_ARGS="$EVAL_ARGS" EVAL_TAG="$TAG" CODE_DIR="$CODE" LORA_MODULES="$LORA_MODULES" EVAL_MODELS="$EVAL_MODELS" \
         | remote "mkdir -p \$HOME/.sql-agent-rl/logs && bsub -q '$q' -W '$WALLTIME' -J '$EVAL_PREFIX-$TAG' \
                   -o \"\$HOME/.sql-agent-rl/logs/%J.out\"" || echo "  ($q: not submitted)"
     done

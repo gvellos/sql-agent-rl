@@ -13,11 +13,13 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import statistics
 from collections.abc import Callable
 from pathlib import Path
 
 TRAIN_DIR = Path("runs/train")
+EVAL_DIR = Path("runs/eval")
 WINDOW = 10
 SPARK = "▁▂▃▄▅▆▇█"
 
@@ -125,7 +127,31 @@ def warnings(rows: list[dict]) -> list[str]:
     return out
 
 
-def render_text(run_dir: Path, rows: list[dict]) -> str:
+def dev_checkpoints(run: str, eval_dir: Path = EVAL_DIR) -> list[dict]:
+    """Dev-set evals of this run's checkpoints (models named <run>-step<N>, from `hpc.sh eval
+    LORA=<run>`), newest eval per step. Step 0 is the untrained base model, evaluated the same
+    way (thinking off) on the same questions."""
+    pat = re.compile(rf"^{re.escape(run)}-step(\d+)")
+    found: dict[int, dict] = {}
+    subsets: set[str] = set()
+    summaries = sorted(eval_dir.glob("*/summary.json"))
+    for f in summaries:
+        summ = json.loads(f.read_text())
+        m = pat.match(summ.get("backend", "").split(":", 1)[-1])
+        if m:
+            found[int(m.group(1))] = {"step": int(m.group(1)), "dir": f.parent, **summ}
+            subsets.add(f.parent.name.split("_")[1])          # e.g. "bird-s200"
+    if found and 0 not in found:
+        for f in summaries:   # the base model with thinking off, on the same questions
+            summ = json.loads(f.read_text())
+            name = f.parent.name
+            if (summ.get("backend", "").endswith("(think=False)") and name.split("_")[1] in subsets
+                    and "-step" not in name):
+                found[0] = {"step": 0, "dir": f.parent, **summ}
+    return [found[k] for k in sorted(found)]
+
+
+def render_text(run_dir: Path, rows: list[dict], eval_dir: Path = EVAL_DIR) -> str:
     cfg_path = run_dir / "config.json"
     cfg = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
     total = cfg.get("steps", "?")
@@ -171,12 +197,31 @@ def render_text(run_dir: Path, rows: list[dict]) -> str:
                      f"{pct(m('submit_rate')):>7s}  {m('turns'):5.2f}  {m('gen_tokens'):6.0f}  "
                      f"{pct(sig):>6s}  {m('grad_norm'):6.3f}  {m('step_s'):6.0f}")
 
+    dev = dev_checkpoints(run_dir.name, eval_dir)
+    lines.append("")
+    if dev:
+        best = max(dev, key=lambda d: d["execution_accuracy"])
+        lines.append(f"Dev accuracy of the checkpoints (BIRD dev, the same {dev[0]['n']} questions, thinking off):")
+        lines.append(f"  {'step':>5s}  {'accuracy':>14s}  {'submit':>7s}  {'turns':>5s}  {'tokens/q':>8s}")
+        for d in dev:
+            acc, n = d["execution_accuracy"], d["n"]
+            ci = 1.96 * math.sqrt(acc * (1 - acc) / n) if n else 0
+            mark = "  <- best" if d is best and len(dev) > 1 else ""
+            lines.append(f"  {d['step']:>5d}  {pct(acc):>7s} ±{ci * 100:4.1f}  {pct(d['submit_rate']):>7s}  "
+                         f"{d['avg_turns']:5.2f}  {d['avg_input_tokens'] + d['avg_output_tokens']:8,d}{mark}")
+        if len(dev) > 1:
+            lines.append(f"  Change from step {dev[0]['step']} to {dev[-1]['step']}: "
+                         f"{(dev[-1]['execution_accuracy'] - dev[0]['execution_accuracy']) * 100:+.1f} points "
+                         "(differences under ~±7 points on 200 questions are within noise)")
+    else:
+        lines.append("No dev evals of the checkpoints yet. Run:\n"
+                     f"  LORA={run_dir.name} NO_THINK=1 DATA=bird SAMPLE=200 bash scripts/hpc.sh eval")
     warns = warnings(rows)
     lines.append("")
     lines += ["Warnings:"] + [f"  ! {w}" for w in warns] if warns else ["No warning signs."]
     lines.append("")
-    lines.append("Note: these are training questions, a different set each step. The real test is the "
-                 "eval on BIRD dev:\n  LORA=<run> NO_THINK=1 DATA=bird SAMPLE=200 bash scripts/hpc.sh eval")
+    lines.append("Note: the curves above are on training questions (a new set each step); "
+                 "the dev table is the real test.")
     return "\n".join(lines)
 
 
@@ -220,12 +265,17 @@ def nice_ticks(lo: float, hi: float, n: int = 4) -> list[float]:
 
 
 def _panel(x0: float, y0: float, w: float, h: float, steps: list[int], xs: list[float],
-           title: str, fmt: Callable[[float], str], is_pct: bool) -> list[str]:
+           title: str, fmt: Callable[[float], str], is_pct: bool, smooth: bool = True,
+           from_zero: bool = False) -> list[str]:
+    """One small-multiple panel. smooth=True: faint per-step line + 10-step average;
+    smooth=False: the values themselves, with a marker on each point (e.g. evaluated checkpoints)."""
     out = [f'<text class="panel-title" x="{x0}" y="{y0 - 22}">{title}</text>']
-    avg = moving_average(xs)
+    avg = moving_average(xs) if smooth else list(xs)
     lo, hi = min(xs), max(xs)
     if is_pct:
         lo, hi = max(0.0, lo), min(1.0, hi)
+    if from_zero:   # small (noisy) differences should look small
+        lo = 0.0
     ticks = nice_ticks(lo, hi)
     lo, hi = ticks[0], ticks[-1]
     left = 44   # room for tick labels
@@ -251,21 +301,30 @@ def _panel(x0: float, y0: float, w: float, h: float, steps: list[int], xs: list[
     def path(vals):
         return " ".join(f"{'M' if i == 0 else 'L'}{px(s):.1f},{py(v):.1f}" for i, (s, v) in enumerate(zip(steps, vals)))
 
-    out.append(f'<path class="raw" d="{path(xs)}"><title>{title}, per step</title></path>')
-    out.append(f'<path class="avg" d="{path(avg)}"><title>{title}, {WINDOW}-step average</title></path>')
+    what = f"{WINDOW}-step average" if smooth else "evaluated"
+    if smooth:
+        out.append(f'<path class="raw" d="{path(xs)}"><title>{title}, per step</title></path>')
+    out.append(f'<path class="avg" d="{path(avg)}"><title>{title}, {what}</title></path>')
+    if not smooth:
+        for st, v in zip(steps[:-1], avg[:-1], strict=True):
+            out.append(f'<circle class="dot" cx="{px(st):.1f}" cy="{py(v):.1f}" r="4">'
+                       f'<title>step {st}: {fmt(v)}</title></circle>')
     ex, ey = px(steps[-1]), py(avg[-1])
     out.append(f'<circle class="dot" cx="{ex:.1f}" cy="{ey:.1f}" r="4"><title>step {steps[-1]}: '
-               f'{fmt(avg[-1])} ({WINDOW}-step average)</title></circle>')
+               f'{fmt(avg[-1])} ({what})</title></circle>')
     out.append(f'<text class="endlabel" x="{ex + 9:.1f}" y="{ey + 4:.1f}">{fmt(avg[-1])}</text>')
     return out
 
 
-def render_svg(run_dir: Path, rows: list[dict]) -> str:
+def render_svg(run_dir: Path, rows: list[dict], eval_dir: Path = EVAL_DIR) -> str:
     width, panel_w, panel_h = 880, 400, 150   # 20 + 400 + 40 + 400 + 20 = 880
     gap_x, top, row_gap = 40, 104, 236
     steps = [r["step"] for r in rows]
-    parts = [(f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{top + 2 * row_gap - 30}" '
-             f'viewBox="0 0 {width} {top + 2 * row_gap - 30}" role="img" '
+    dev = dev_checkpoints(run_dir.name, eval_dir)
+    n_rows = 3 if len(dev) > 1 else 2          # third row: dev accuracy of the checkpoints
+    height = top + n_rows * row_gap - 30
+    parts = [(f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+             f'viewBox="0 0 {width} {height}" role="img" '
              f'aria-label="GRPO training curves for {run_dir.name}">'),
              f"<style>{SVG_STYLE}</style>",
              '<rect class="surface" width="100%" height="100%" rx="8"/>',
@@ -277,6 +336,11 @@ def render_svg(run_dir: Path, rows: list[dict]) -> str:
         x0 = 20 + col * (panel_w + gap_x)
         y0 = top + row * row_gap
         parts += _panel(x0, y0, panel_w, panel_h, steps, [r[key] for r in rows], label, fmt, fmt is pct)
+    if n_rows == 3:
+        parts += _panel(20, top + 2 * row_gap, 2 * panel_w + gap_x, panel_h,
+                        [d["step"] for d in dev], [d["execution_accuracy"] for d in dev],
+                        f"Dev accuracy of the checkpoints (BIRD dev, {dev[0]['n']} questions, thinking off)",
+                        pct, True, smooth=False, from_zero=True)
     parts.append("</svg>")
     return "\n".join(parts)
 

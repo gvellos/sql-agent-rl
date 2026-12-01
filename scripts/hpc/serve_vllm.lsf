@@ -88,11 +88,12 @@ VLLM_ARGS=(serve "$MODEL"
   --gpu-memory-utilization "$GPU_UTIL"
   --enable-auto-tool-choice --tool-call-parser hermes
   --reasoning-parser qwen3)
-EVAL_MODEL="$SERVED_NAME"
-if [ -n "${LORA_PATH:-}" ]; then   # a trained LoRA adapter on top of MODEL, served as <name>-rl
-  VLLM_ARGS+=(--enable-lora --max-lora-rank 64 --lora-modules "$SERVED_NAME-rl=$LORA_PATH")
-  EVAL_MODEL="$SERVED_NAME-rl"
+# Trained LoRA adapters on top of MODEL ("name=path name=path ..."), each served under its own name.
+if [ -n "${LORA_MODULES:-}" ]; then
+  # shellcheck disable=SC2206  # one array element per name=path pair
+  VLLM_ARGS+=(--enable-lora --max-lora-rank 64 --max-loras 2 --lora-modules $LORA_MODULES)
 fi
+EVAL_MODELS="${EVAL_MODELS:-$SERVED_NAME}"   # the models to score, one after another
 
 if [ -z "${EVAL_ARGS:-}" ]; then
   # Serve mode: prints "ready" once the API answers, so `scripts/hpc.sh status` shows when to tunnel.
@@ -116,8 +117,11 @@ echo "=== ready: $SERVED_NAME; running eval: $EVAL_ARGS ==="
 
 cd "$CODE_DIR"
 STATUS=0
-# shellcheck disable=SC2086  # EVAL_ARGS is a list of options
-OPENAI_BASE_URL="http://localhost:$PORT/v1" PYTHONUNBUFFERED=1 "${VLLM%/vllm}/python" -m eval.run_eval \
-  --backend openai --model "$EVAL_MODEL" --out "$BASE/runs/eval" --workers 8 $EVAL_ARGS || STATUS=$?
+for M in $EVAL_MODELS; do
+  echo "=== eval: $M ==="
+  # shellcheck disable=SC2086  # EVAL_ARGS is a list of options
+  OPENAI_BASE_URL="http://localhost:$PORT/v1" PYTHONUNBUFFERED=1 "${VLLM%/vllm}/python" -m eval.run_eval \
+    --backend openai --model "$M" --out "$BASE/runs/eval" --workers 8 $EVAL_ARGS || STATUS=$?
+done
 echo "=== eval finished (exit $STATUS); results in $BASE/runs/eval. On the laptop: bash scripts/hpc.sh fetch ==="
 exit $STATUS

@@ -58,3 +58,27 @@ def test_svg_is_well_formed(tmp_path):
 def test_find_run_by_partial_name(tmp_path):
     make_run(tmp_path, "grpo-v1", 3)
     assert report.find_train_run("v1", tmp_path).name == "grpo-v1"
+
+
+def make_eval(root, folder, backend, acc):
+    d = root / folder
+    d.mkdir(parents=True)
+    (d / "summary.json").write_text(json.dumps({
+        "backend": backend, "data": "bird", "n": 200, "execution_accuracy": acc, "submit_rate": 0.9,
+        "avg_turns": 5.0, "avg_input_tokens": 1000, "avg_output_tokens": 300}))
+
+
+def test_dev_accuracy_per_checkpoint(tmp_path):
+    train, evals = tmp_path / "train", tmp_path / "eval"
+    d = make_run(train, "grpo-v1", 30, acc=lambda s: 0.3 + s / 300)
+    make_eval(evals, "20261201-1_bird-s200_qwen3-4b-nothink", "openai-compat:qwen3-4b(think=False)", 0.325)
+    make_eval(evals, "20261202-1_bird-s200_grpo-v1-step10-nothink", "openai-compat:grpo-v1-step10(think=False)", 0.36)
+    make_eval(evals, "20261202-2_bird-s200_grpo-v1-step20-nothink", "openai-compat:grpo-v1-step20(think=False)", 0.41)
+    make_eval(evals, "20261202-3_bird-s200_other-step10-nothink", "openai-compat:other-step10(think=False)", 0.9)
+    dev = report.dev_checkpoints("grpo-v1", evals)
+    assert [(c["step"], c["execution_accuracy"]) for c in dev] == [(0, 0.325), (10, 0.36), (20, 0.41)]
+    text = report.render_text(d, report.load_metrics(d), evals)
+    assert "<- best" in text and "+8.5 points" in text
+    svg = report.render_svg(d, report.load_metrics(d), evals)
+    xml.dom.minidom.parseString(svg)
+    assert svg.count('class="avg"') == len(report.CURVES) + 1   # plus the dev panel
