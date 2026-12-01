@@ -28,11 +28,21 @@ from sql_agent.env import SQLEnv
 from sql_agent.reward import GoldError, execution_match
 
 SAMPLE_SEED = 42
+# The model server could not be reached (e.g. the SSH tunnel dropped). Such questions say
+# nothing about the model: they are excluded from the scores and re-run by --resume.
+INFRA_ERRORS = ("APIConnectionError", "APITimeoutError", "InternalServerError")
+MAX_INFRA_ERRORS_IN_A_ROW = 5
 
 DATASETS = {
     "toy": ("data/toy/questions.json", "data/toy/databases"),
     "bird": ("data/bird/dev/dev.json", "data/bird/dev/dev_databases"),
 }
+
+
+def is_infra_error(r: dict) -> bool:
+    last = r.get("trace", [])[-1:]
+    return (r.get("stop") == "error" and bool(last)
+            and last[0].get("text", "").startswith(INFRA_ERRORS))
 
 
 def evaluate_one(backend, ex: Example, max_turns: int) -> dict:
@@ -57,7 +67,8 @@ def evaluate_one(backend, ex: Example, max_turns: int) -> dict:
 
 
 def summarise(all_results: list[dict]) -> dict:
-    results = [r for r in all_results if not r.get("gold_error")]
+    scored = [r for r in all_results if not is_infra_error(r)]
+    results = [r for r in scored if not r.get("gold_error")]
     n = len(results)
     by_diff: dict[str, list[bool]] = defaultdict(list)
     for r in results:
@@ -73,7 +84,8 @@ def summarise(all_results: list[dict]) -> dict:
         "avg_output_tokens": round(sum(r["output_tokens"] for r in results) / max(n, 1)),
         "avg_seconds": round(sum(r["seconds"] for r in results) / max(n, 1), 2),
         "stop_reasons": dict(Counter(r["stop"] for r in results)),
-        "excluded_gold_errors": len(all_results) - n,
+        "excluded_gold_errors": len(scored) - n,
+        "excluded_infra_errors": len(all_results) - len(scored),
     }
 
 
@@ -88,6 +100,9 @@ def main() -> None:
     ap.add_argument("--max-turns", type=int, default=10)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out", type=Path, default=Path("runs/eval"))
+    ap.add_argument("--resume", type=Path, default=None, metavar="RUN_DIR",
+                    help="continue a run: keep its finished questions, redo the missing and "
+                         "server-error ones (same --data/--sample/--limit as the original run)")
     args = ap.parse_args()
 
     questions, db_root = DATASETS[args.data]
@@ -97,24 +112,46 @@ def main() -> None:
     backend = make_backend(args.backend, args.model)
 
     subset = f"s{args.sample}" if args.sample else (f"n{args.limit}" if args.limit else "all")
-    run_dir = (args.out / f"{time.strftime('%Y%m%d-%H%M%S')}_{args.data}-{subset}_"
-                          f"{args.model.replace('/', '_')}")
-    run_dir.mkdir(parents=True, exist_ok=True)
+    done: list[dict] = []
+    if args.resume:
+        run_dir = args.resume
+        old = [json.loads(line) for line in (run_dir / "traces.jsonl").read_text().splitlines() if line]
+        done = [r for r in old if not is_infra_error(r)]
+        finished = {r["id"] for r in done}
+        examples = [ex for ex in examples if ex.id not in finished]
+        print(f"Resuming {run_dir}: {len(done)} finished, {len(examples)} to run")
+    else:
+        run_dir = (args.out / f"{time.strftime('%Y%m%d-%H%M%S')}_{args.data}-{subset}_"
+                              f"{args.model.replace('/', '_')}")
+        run_dir.mkdir(parents=True, exist_ok=True)
+    total = len(done) + len(examples)
     print(f"Evaluating {backend.name} on {len(examples)} {args.data} questions -> {run_dir}")
 
-    results = []
-    with ThreadPoolExecutor(max_workers=args.workers) as pool, open(run_dir / "traces.jsonl", "w") as f:
+    results = list(done)
+    infra_in_a_row = 0
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
         futures = [pool.submit(evaluate_one, backend, ex, args.max_turns) for ex in examples]
-        for i, fut in enumerate(as_completed(futures), 1):
+        for fut in as_completed(futures):
             r = fut.result()
             results.append(r)
-            f.write(json.dumps(r) + "\n")
-            print(f"[{i:4d}/{len(examples)}] {'✓' if r['correct'] else '✗'} {r['stop']:13s} "
-                  f"turns={r['turns']:2d}  {r['question'][:70]}")
+            # Rewrite the whole file each time: it always holds the latest result per question.
+            (run_dir / "traces.jsonl").write_text("".join(json.dumps(x) + "\n" for x in results))
+            print(f"[{len(results):4d}/{total}] {'✓' if r['correct'] else '✗'} {r['stop']:13s} "
+                  f"turns={r['turns']:2d}  {r['question'][:70]}", flush=True)
+            infra_in_a_row = infra_in_a_row + 1 if is_infra_error(r) else 0
+            if infra_in_a_row >= MAX_INFRA_ERRORS_IN_A_ROW:
+                for f in futures:
+                    f.cancel()
+                print(f"\nSTOPPED: the model server is unreachable ({r['trace'][-1]['text']}).\n"
+                      f"Fix the connection, then continue with:  --resume {run_dir}")
+                break
 
     summary = {"backend": backend.name, "data": args.data, **summarise(results)}
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=2))
+    if summary["excluded_infra_errors"] or len(results) < total:
+        raise SystemExit(f"Incomplete: {summary['excluded_infra_errors']} server errors, "
+                         f"{total - len(results)} not run. Continue with --resume {run_dir}")
 
 
 if __name__ == "__main__":

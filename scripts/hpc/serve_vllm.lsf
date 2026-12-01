@@ -3,6 +3,9 @@
 # Submitted by `scripts/hpc.sh serve` (batch: queue, walltime, log path) or run by
 # `scripts/hpc.sh serve-i` (interactive queue; then the #BSUB lines are passed on the command line).
 #
+# Eval mode (`scripts/hpc.sh eval`, EVAL_ARGS set): the job also runs the evaluation itself on the
+# GPU node, against its own vLLM, then exits. Nothing depends on the laptop staying connected.
+#
 # Storage: by default NOTHING is kept on your HPC quota. vLLM and the model weights go to the
 # GPU node's temporary disk and are deleted when the job ends (costs ~5-10 min per start).
 # If you ran the optional `scripts/hpc.sh setup`, the persistent install is used instead.
@@ -11,6 +14,7 @@
 #BSUB -gpu "num=1:mode=exclusive_process"
 #BSUB -R "rusage[mem=16GB]"
 #BSUB -R "span[hosts=1]"
+# @SETTINGS@ (scripts/hpc.sh writes the job's settings here; DTU's LSF does not pass env vars)
 
 set -euo pipefail
 MODEL="${MODEL:-Qwen/Qwen3-32B-AWQ}"
@@ -24,6 +28,23 @@ STATE="$HOME/.sql-agent-rl"
 SERVER_FILE="$STATE/server.$LSB_JOBID"   # one file per job, so several jobs can race
 
 BASE="$(cat "$STATE/base" 2>/dev/null || true)"
+if [ -n "${EVAL_ARGS:-}" ]; then
+  # Checked before taking the lock, so a node without the scratch disk leaves the eval to another job.
+  if [ -z "$BASE" ] || [ ! -x "$BASE/venv/bin/vllm" ] || [ ! -d "${CODE_DIR:-/nonexistent}" ]; then
+    echo "ERROR: eval mode needs the persistent install and code in '$BASE', not visible on $(hostname)." >&2
+    exit 1
+  fi
+  # The same eval is submitted to several queues; the first job to start runs it, the others stop.
+  LOCK="$STATE/eval-lock.$EVAL_TAG"
+  if ! mkdir "$LOCK" 2>/dev/null; then
+    echo "Job $(cat "$LOCK/job" 2>/dev/null) already runs eval $EVAL_TAG; nothing to do."; exit 0
+  fi
+  echo "$LSB_JOBID" > "$LOCK/job"
+  bjobs -noheader -o 'jobid job_name:60' 2>/dev/null \
+    | awk -v me="$LSB_JOBID" -v name="$LSB_JOBNAME" '$2 == name && $1 != me {print $1}' \
+    | xargs -r bkill >/dev/null 2>&1 || true
+fi
+
 if [ -n "$BASE" ] && [ -x "$BASE/venv/bin/vllm" ]; then
   echo "Using persistent install in $BASE"
   VLLM="$BASE/venv/bin/vllm"
@@ -51,7 +72,7 @@ else
 fi
 [ -z "${WORK:-}" ] && trap 'rm -f "$SERVER_FILE"' EXIT
 
-echo "$(hostname) $LSB_JOBID $PORT" > "$SERVER_FILE"
+[ -z "${EVAL_ARGS:-}" ] && echo "$(hostname) $LSB_JOBID $PORT" > "$SERVER_FILE"
 nvidia-smi --query-gpu=name,memory.total,compute_cap --format=csv
 
 # GPUs older than Ampere (e.g. V100, compute capability 7.0) have no bfloat16: use float16.
@@ -59,15 +80,39 @@ CC=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1 | tr -d 
 DTYPE=auto; [ "${CC:-80}" -lt 80 ] && DTYPE=half
 echo "dtype: $DTYPE"
 
-# Prints "ready" once the API answers, so `scripts/hpc.sh status` shows when to open the tunnel.
-( until curl -sf "localhost:$PORT/v1/models" >/dev/null; do sleep 10; done
-  echo "=== ready: $SERVED_NAME on $(hostname):$PORT ===" ) &
+VLLM_ARGS=(serve "$MODEL"
+  --served-model-name "$SERVED_NAME"
+  --host 0.0.0.0 --port "$PORT"
+  --dtype "$DTYPE"
+  --max-model-len "$MAX_LEN"
+  --gpu-memory-utilization "$GPU_UTIL"
+  --enable-auto-tool-choice --tool-call-parser hermes
+  --reasoning-parser qwen3)
 
-"$VLLM" serve "$MODEL" \
-  --served-model-name "$SERVED_NAME" \
-  --host 0.0.0.0 --port "$PORT" \
-  --dtype "$DTYPE" \
-  --max-model-len "$MAX_LEN" \
-  --gpu-memory-utilization "$GPU_UTIL" \
-  --enable-auto-tool-choice --tool-call-parser hermes \
-  --reasoning-parser qwen3
+if [ -z "${EVAL_ARGS:-}" ]; then
+  # Serve mode: prints "ready" once the API answers, so `scripts/hpc.sh status` shows when to tunnel.
+  ( until curl -sf "localhost:$PORT/v1/models" >/dev/null; do sleep 10; done
+    echo "=== ready: $SERVED_NAME on $(hostname):$PORT ===" ) &
+  exec "$VLLM" "${VLLM_ARGS[@]}"
+fi
+
+# Eval mode: vLLM in the background (its log in a separate file), the eval in the foreground.
+VLLM_LOG="$STATE/logs/vllm.$LSB_JOBID.log"
+"$VLLM" "${VLLM_ARGS[@]}" > "$VLLM_LOG" 2>&1 &
+VLLM_PID=$!
+trap 'kill $VLLM_PID 2>/dev/null; rm -rf "${WORK:-/nonexistent}"' EXIT
+until curl -sf "localhost:$PORT/v1/models" >/dev/null; do
+  if ! kill -0 "$VLLM_PID" 2>/dev/null; then
+    echo "vLLM failed to start; last lines of $VLLM_LOG:"; tail -n 30 "$VLLM_LOG"; exit 1
+  fi
+  sleep 10
+done
+echo "=== ready: $SERVED_NAME; running eval: $EVAL_ARGS ==="
+
+cd "$CODE_DIR"
+STATUS=0
+# shellcheck disable=SC2086  # EVAL_ARGS is a list of options
+OPENAI_BASE_URL="http://localhost:$PORT/v1" PYTHONUNBUFFERED=1 "${VLLM%/vllm}/python" -m eval.run_eval \
+  --backend openai --model "$SERVED_NAME" --out "$BASE/runs/eval" --workers 8 $EVAL_ARGS || STATUS=$?
+echo "=== eval finished (exit $STATUS); results in $BASE/runs/eval. On the laptop: bash scripts/hpc.sh fetch ==="
+exit $STATUS

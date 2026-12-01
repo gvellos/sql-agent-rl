@@ -2,7 +2,7 @@
 
 Training a **small open LLM with reinforcement learning (GRPO)** to be a multi-step text-to-SQL agent, aiming to match a frontier model at a fraction of the cost, and serving it on **Kubernetes** with eval-gated deployment.
 
-> Status: **Phase 1, environment, agent loop & baselines** 🚧
+> Status: **Phase 1 done (environment, agent loop, baselines); Phase 2 (GRPO training) next** 🚧
 
 ## How it works
 
@@ -32,6 +32,10 @@ The **same environment, tools and turn limit** are used for baselines, evaluatio
 | Model | Execution accuracy | Simple / Moderate / Challenging | Submit rate | Turns | Tokens / question |
 |---|---|---|---|---|---|
 | **Qwen3-4B** (untrained; vLLM on DTU HPC, A100) | **44.0% ± 7** | 54.9% / 27.9% / 23.5% | 85% | 5.3 | 9.4k |
+| Qwen3-32B-AWQ (untrained, 8× larger; A40 / L40S) | 54.0% ± 7 | 60.7% / 45.9% / 35.3% | 97% | 4.3 | 6.7k |
+
+The 32B model gets 31 questions right that the 4B misses, and the 4B gets 11 that the 32B misses;
+81 of the 200 neither solves. **Target for RL: close the 10-point gap with the 4B model.**
 
 Where the untrained 4B agent loses points (share of all 200 questions):
 
@@ -58,7 +62,7 @@ Llama can sometimes write the right query but never follows the agent protocol. 
 ## Roadmap
 
 - [x] **Phase 1a**: read-only SQL environment, tools, execution-match reward, agent loop, eval harness
-- [ ] **Phase 1b** (W1–2): BIRD dev baselines: ✅ Qwen3-4B (44.0%), next: Qwen3-32B on the same 200 questions
+- [x] **Phase 1b** (W1–2): BIRD dev baselines on the same 200 questions: Qwen3-4B 44.0%, Qwen3-32B 54.0%
 - [ ] **Phase 2** (W3–6): GRPO training on DTU HPC (TRL / verl + vLLM), optional SFT warm-start, reward ablations
 - [ ] **Phase 3** (W7–8): Kubernetes: model serving, agent API, sandboxed SQL executors, chat UI
 - [ ] **Phase 4** (W9–10): eval jobs + MLflow registry with promotion gate, small/large model router, Grafana
@@ -85,9 +89,23 @@ OPENAI_BASE_URL=http://localhost:8000/v1 python -m eval.run_eval --backend opena
 
 ### Large open model on DTU HPC (free, repo stays on the laptop)
 
-The model runs on an HPC GPU with vLLM; the agent and evaluation run locally through an SSH tunnel.
-vLLM and the model weights live on the GPU node's temporary disk and are deleted when the job ends,
-so no HPC storage quota is used.
+**Recommended: the whole evaluation runs as one GPU batch job**, so it keeps going when the laptop
+sleeps or disconnects. vLLM, the model weights and BIRD live once in HPC scratch (BLACKHOLE);
+each submission uploads a ~100 KB snapshot of the code.
+
+```bash
+bash scripts/hpc.sh login                           # SSH key passphrase + DTU password (reused for 8 h)
+bash scripts/hpc.sh setup && bash scripts/hpc.sh data   # once: vLLM + Qwen3-32B-AWQ + BIRD dev (~38 GB)
+DATA=bird SAMPLE=200 bash scripts/hpc.sh eval       # submitted to gpua100, gpul40s, gpua40: first to start runs it
+bash scripts/hpc.sh status                          # progress (any time, from anywhere)
+bash scripts/hpc.sh fetch && make report            # copy results to runs/eval/ and compare
+```
+
+`RESUME=runs/eval/<run>` continues an unfinished run (only the missing questions are run).
+
+**Interactive alternative:** the model runs on an HPC GPU, the agent and evaluation run on the
+laptop through an SSH tunnel. Good for debugging, but it needs the laptop to stay connected.
+(If the connection drops, the eval stops after 5 connection errors; continue with `RESUME=`.)
 
 ```bash
 bash scripts/hpc.sh login     # once: SSH key passphrase + DTU password (reused for 8 h)

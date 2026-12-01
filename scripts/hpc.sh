@@ -11,15 +11,22 @@
 #   bash scripts/hpc.sh stop      # 6. cancel all serving jobs (frees the GPUs)
 #   bash scripts/hpc.sh status    #    any time: jobs, ready servers, latest log lines
 #
+# Or run the whole evaluation ON the HPC (keeps going when the laptop disconnects or sleeps):
+#   bash scripts/hpc.sh setup && bash scripts/hpc.sh data   # once: vLLM, model, BIRD on scratch
+#   DATA=bird SAMPLE=200 bash scripts/hpc.sh eval          # submit; first queue to start runs it
+#   bash scripts/hpc.sh fetch                              # later: copy the results to runs/eval/
+#
 # Storage: the job installs vLLM and downloads the model to the GPU node's temporary disk,
 # deleted when the job ends, so your HPC quota is not used. Optional: `setup` makes a
 # persistent install (~30 GB in scratch) so jobs start ~5-10 min faster.
 #
 # Settings (env vars): HPC_HOST, MODEL, SERVED_NAME, QUEUE, WALLTIME, PORT,
-#                      IQUEUE, IPORT, GPU_UTIL (interactive mode; no walltime: DTU rejects -W there)
+#                      IQUEUE, IPORT, GPU_UTIL (interactive mode; no walltime: DTU rejects -W there),
+#                      QUEUES, DATA, SAMPLE, RESUME (eval mode)
 set -euo pipefail
 
 HPC_HOST="${HPC_HOST:-login.hpc.dtu.dk}"
+USER_MODEL="${MODEL:-}" USER_SERVED_NAME="${SERVED_NAME:-}"
 QUEUE="${QUEUE:-gpuv100}"                  # many GPUs; gpua40 / gpul40s fit the 32B model
 if [[ "$QUEUE" == gpuv100* ]]; then
   # V100 (32 GB, compute capability 7.0) can't run AWQ models: use a smaller model at fp16.
@@ -44,8 +51,11 @@ LOCAL_PORT="${LOCAL_PORT:-8000}"           # port on this laptop (what the eval 
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CM_PATH="$HOME/.ssh/cm-sql-agent-rl-%r@%h:%p"
-SSH_OPTS=(-o ControlMaster=auto -o "ControlPath=$CM_PATH" -o ControlPersist=8h)
+# Keep-alive: notice a dead network within ~3 min instead of hanging, and keep idle links open.
+SSH_OPTS=(-o ControlMaster=auto -o "ControlPath=$CM_PATH" -o ControlPersist=8h
+          -o ServerAliveInterval=30 -o ServerAliveCountMax=6)
 JOB_PREFIX="sql-agent-vllm"
+EVAL_PREFIX="sql-agent-eval"
 
 # Run through a login shell so the LSF commands (bsub, bjobs, bkill) are on PATH.
 remote() { ssh "${SSH_OPTS[@]}" -o BatchMode=yes -o LogLevel=ERROR "$HPC_HOST" "bash -lc $(printf '%q' "$*")"; }
@@ -58,6 +68,20 @@ need_login() {
 # Remote snippets. Server files: ~/.sql-agent-rl/server.<jobid> = "<node> <jobid> <port>"
 # (older jobs wrote ~/.sql-agent-rl/server = "<node> <jobid>", port 8000).
 LIST_JOBS="bjobs -noheader -o 'jobid stat queue job_name:40' 2>/dev/null | awk '\$4 ~ /^$JOB_PREFIX/'"
+LIST_EVALS="bjobs -noheader -o 'jobid stat queue job_name:40' 2>/dev/null | awk '\$4 ~ /^$EVAL_PREFIX/'"
+# DTU's LSF does not pass environment variables to batch jobs, so the job's settings are written
+# into the job script itself: job_script VAR=value ... prints serve_vllm.lsf with those exports.
+job_script() {
+  local exports="" kv line
+  for kv in "$@"; do exports+="export ${kv%%=*}=$(printf '%q' "${kv#*=}")"$'\n'; done
+  while IFS= read -r line; do
+    if [[ "$line" == "# @SETTINGS@"* ]]; then printf '%s' "$exports"; else printf '%s\n' "$line"; fi
+  done < "$HERE/hpc/serve_vllm.lsf"
+}
+remote_base() {
+  BASE=$(remote 'cat $HOME/.sql-agent-rl/base 2>/dev/null') || true
+  [ -n "$BASE" ] || { echo "No persistent install on the HPC yet. Run:  bash scripts/hpc.sh setup" >&2; exit 1; }
+}
 FIND_READY='for f in $HOME/.sql-agent-rl/server $HOME/.sql-agent-rl/server.*; do
   [ -f "$f" ] || continue; read -r node job port < "$f"; port=${port:-8000}
   curl -sf -m 5 "http://$node:$port/v1/models" >/dev/null && { echo "READY $node $job $port"; exit 0; }
@@ -72,13 +96,59 @@ case "${1:-}" in
 
   setup)
     need_login
-    remote 'bash -s' < "$HERE/hpc/setup_remote.sh"
+    remote "MODEL='$MODEL' bash -s" < "$HERE/hpc/setup_remote.sh"
+    ;;
+
+  data)
+    # BIRD dev (1.4 GB) into scratch, for `eval`. Uses the same download script as `make bird`.
+    need_login; remote_base
+    remote "BIRD_DIR='$BASE/data/bird' bash -s" < "$HERE/download_bird.sh"
+    ;;
+
+  eval)
+    # The GPU job serves the model AND runs the eval on the node, then exits; nothing depends on
+    # this laptop. Submitted to several queues: the first job to start runs it, the others stop.
+    need_login; remote_base
+    MODEL="${USER_MODEL:-Qwen/Qwen3-32B-AWQ}" SERVED_NAME="${USER_SERVED_NAME:-qwen3-32b}"
+    DATA="${DATA:-bird}" QUEUES="${QUEUES:-gpua100 gpul40s gpua40}"
+    if [ "$DATA" = bird ] && ! remote "[ -f '$BASE/data/bird/dev/dev.json' ]"; then
+      echo "BIRD is not on the HPC yet. Run:  bash scripts/hpc.sh data" >&2; exit 1
+    fi
+    TAG="$(date +%Y%m%d-%H%M%S)"; CODE="$BASE/code/$TAG"
+    # A snapshot of the code as it is now (tracked + new files, not data/runs), ~100 KB.
+    (cd "$HERE/.." && git ls-files -co --exclude-standard -z | COPYFILE_DISABLE=1 tar --no-xattrs -czf - --null -T -) \
+      | remote "mkdir -p '$CODE' && tar -xzf - -C '$CODE' && mkdir -p '$CODE/data' && ln -sfn '$BASE/data/bird' '$CODE/data/bird'"
+    EVAL_ARGS="--data $DATA${SAMPLE:+ --sample $SAMPLE}${LIMIT:+ --limit $LIMIT}"
+    if [ -n "${RESUME:-}" ]; then
+      RUN="$(basename "$RESUME")"
+      if [ -d "$RESUME" ]; then   # a laptop run: upload it so the job can continue it
+        COPYFILE_DISABLE=1 tar --no-xattrs -czf - -C "$(dirname "$RESUME")" "$RUN" | remote "mkdir -p '$BASE/runs/eval' && tar -xzf - -C '$BASE/runs/eval'"
+      fi
+      EVAL_ARGS="$EVAL_ARGS --resume $BASE/runs/eval/$RUN"
+    fi
+    echo "Eval $TAG: $MODEL, $EVAL_ARGS"
+    for q in $QUEUES; do
+      job_script MODEL="$MODEL" SERVED_NAME="$SERVED_NAME" PORT="$PORT" \
+                 EVAL_ARGS="$EVAL_ARGS" EVAL_TAG="$TAG" CODE_DIR="$CODE" \
+        | remote "mkdir -p \$HOME/.sql-agent-rl/logs && bsub -q '$q' -W '$WALLTIME' -J '$EVAL_PREFIX-$TAG' -N \
+                  -o \"\$HOME/.sql-agent-rl/logs/%J.out\"" || echo "  ($q: not submitted)"
+    done
+    echo "Submitted. You can disconnect now; LSF emails you when the job ends."
+    echo "Progress:  bash scripts/hpc.sh status      Results:  bash scripts/hpc.sh fetch"
+    ;;
+
+  fetch)
+    # Copy eval results from scratch into runs/eval/ on this laptop (only new or changed files).
+    need_login; remote_base
+    mkdir -p "$HERE/../runs/eval"
+    rsync -a -e "ssh ${SSH_OPTS[*]} -o BatchMode=yes" "$HPC_HOST:$BASE/runs/eval/" "$HERE/../runs/eval/"
+    echo "Done. See:  make report"
     ;;
 
   serve)
     need_login
-    remote "mkdir -p \$HOME/.sql-agent-rl/logs && MODEL='$MODEL' SERVED_NAME='$SERVED_NAME' PORT='$PORT' \
-      bsub -q '$QUEUE' -W '$WALLTIME' -o \"\$HOME/.sql-agent-rl/logs/%J.out\"" < "$HERE/hpc/serve_vllm.lsf"
+    job_script MODEL="$MODEL" SERVED_NAME="$SERVED_NAME" PORT="$PORT" \
+      | remote "mkdir -p \$HOME/.sql-agent-rl/logs && bsub -q '$QUEUE' -W '$WALLTIME' -o \"\$HOME/.sql-agent-rl/logs/%J.out\""
     echo "Submitted. Then:  bash scripts/hpc.sh race"
     ;;
 
@@ -96,7 +166,7 @@ case "${1:-}" in
 
   status)
     need_login
-    remote "echo 'JOBID STAT QUEUE NAME'; $LIST_JOBS; echo;
+    remote "echo 'JOBID STAT QUEUE NAME'; $LIST_JOBS; $LIST_EVALS; echo;
             $FIND_READY" | sed 's/^READY/ready:/'
     remote 'f=$(ls -t $HOME/.sql-agent-rl/logs/*.out 2>/dev/null | head -1);
             [ -n "$f" ] && { echo "== $f"; tail -n 8 "$f"; }; true'
@@ -153,5 +223,5 @@ case "${1:-}" in
     ;;
 
   *)
-    sed -n '2,20p' "$0"; exit 1 ;;
+    sed -n '2,26p' "$0"; exit 1 ;;
 esac

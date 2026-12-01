@@ -29,4 +29,4 @@ eval-hpc:       ## model served on DTU HPC through the SSH tunnel (see scripts/h
 	@MODEL=$$(curl -sf localhost:8000/v1/models | python -c "import sys,json; print(json.load(sys.stdin)['data'][0]['id'])") \
 		|| { echo "No model at localhost:8000. Is 'bash scripts/hpc.sh tunnel' running?"; exit 1; }; \
 	OPENAI_BASE_URL=http://localhost:8000/v1 python -m eval.run_eval --backend openai \
-		--model $$MODEL --data $(DATA) $(if $(SAMPLE),--sample $(SAMPLE)) --workers 8
+		--model $$MODEL --data $(DATA) $(if $(SAMPLE),--sample $(SAMPLE)) $(if $(RESUME),--resume $(RESUME)) --workers 8

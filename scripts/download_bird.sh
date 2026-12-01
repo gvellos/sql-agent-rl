@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Download the BIRD dev set (1,534 questions over 11 databases) into data/bird/dev/.
+# Download the BIRD dev set (1,534 questions over 11 databases) into data/bird/dev/
+# (or into $BIRD_DIR/dev: `scripts/hpc.sh data` uses this to put BIRD on HPC scratch).
 # Source: https://bird-bench.github.io  (licence: CC BY-SA 4.0)
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DEST="$ROOT/data/bird"
+DEST="${BIRD_DIR:-$(cd "$(dirname "$0")/.." && pwd)/data/bird}"
 URL="https://bird-bench.oss-cn-beijing.aliyuncs.com/dev.zip"
 
 if [ -f "$DEST/dev/dev.json" ] && [ -d "$DEST/dev/dev_databases" ]; then
