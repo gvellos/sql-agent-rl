@@ -130,10 +130,10 @@ case "${1:-}" in
     for q in $QUEUES; do
       job_script MODEL="$MODEL" SERVED_NAME="$SERVED_NAME" PORT="$PORT" \
                  EVAL_ARGS="$EVAL_ARGS" EVAL_TAG="$TAG" CODE_DIR="$CODE" \
-        | remote "mkdir -p \$HOME/.sql-agent-rl/logs && bsub -q '$q' -W '$WALLTIME' -J '$EVAL_PREFIX-$TAG' -N \
+        | remote "mkdir -p \$HOME/.sql-agent-rl/logs && bsub -q '$q' -W '$WALLTIME' -J '$EVAL_PREFIX-$TAG' \
                   -o \"\$HOME/.sql-agent-rl/logs/%J.out\"" || echo "  ($q: not submitted)"
     done
-    echo "Submitted. You can disconnect now; LSF emails you when the job ends."
+    echo "Submitted. You can disconnect now; the job keeps running."
     echo "Progress:  bash scripts/hpc.sh status      Results:  bash scripts/hpc.sh fetch"
     ;;
 
