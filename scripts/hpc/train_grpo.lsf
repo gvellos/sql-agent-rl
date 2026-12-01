@@ -1,0 +1,63 @@
+#!/bin/bash
+# GPU job for GRPO training (submitted by `scripts/hpc.sh train`): one GPU shared by
+#   - a vLLM server (part of the GPU memory) that samples the rollouts and hot-loads each new
+#     LoRA adapter, and
+#   - the trainer (python -m training.train), which updates the adapter with PyTorch.
+# Needs the persistent install and BIRD train on scratch (scripts/hpc.sh setup / SPLIT=train data).
+#BSUB -J sql-agent-train
+#BSUB -n 4
+# vLLM and the trainer are two processes on one GPU: "shared" mode, but no other job (j_exclusive).
+#BSUB -gpu "num=1:mode=shared:j_exclusive=yes"
+#BSUB -R "rusage[mem=16GB]"
+#BSUB -R "span[hosts=1]"
+# @SETTINGS@ (scripts/hpc.sh writes the job's settings here; DTU's LSF does not pass env vars)
+
+set -euo pipefail
+MODEL="${MODEL:-Qwen/Qwen3-4B}"
+PORT="${PORT:-8000}"
+MAX_LEN="${MAX_LEN:-8192}"
+LORA_R="${LORA_R:-32}"
+STATE="$HOME/.sql-agent-rl"
+BASE="$(cat "$STATE/base")"
+export HF_HOME="$BASE/hf-cache" PYTHONUNBUFFERED=1
+PY="$BASE/venv/bin/python"
+
+# The same training run is submitted to several queues: the first job to start runs it.
+LOCK="$STATE/train-lock.$RUN_TAG"
+if ! mkdir "$LOCK" 2>/dev/null; then
+  echo "Job $(cat "$LOCK/job" 2>/dev/null) already runs $RUN_TAG; nothing to do."; exit 0
+fi
+echo "$LSB_JOBID" > "$LOCK/job"
+bjobs -noheader -o 'jobid job_name:60' 2>/dev/null \
+  | awk -v me="$LSB_JOBID" -v name="$LSB_JOBNAME" '$2 == name && $1 != me {print $1}' \
+  | xargs -r bkill >/dev/null 2>&1 || true
+# Release the lock when this job ends, so a resubmission (--resume) can run.
+trap 'kill ${VLLM_PID:-} 2>/dev/null; rm -rf "$LOCK"' EXIT
+
+nvidia-smi --query-gpu=name,memory.total --format=csv
+# vLLM gets ~24 GB (weights ~8 GB + KV cache for the parallel episodes), the trainer the rest:
+# 30% of an 80 GB A100, 45% of a 48 GB L40S / A40.
+TOTAL_MB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits | head -1)
+VLLM_GPU_UTIL="${VLLM_GPU_UTIL:-$(awk -v t="$TOTAL_MB" 'BEGIN { u = 24000 / t; if (u > 0.45) u = 0.45; printf "%.2f", u }')}"
+echo "vLLM GPU memory share: $VLLM_GPU_UTIL"
+mkdir -p "$RUN_DIR"
+VLLM_LOG="$RUN_DIR/vllm.$LSB_JOBID.log"
+VLLM_ALLOW_RUNTIME_LORA_UPDATING=True "$BASE/venv/bin/vllm" serve "$MODEL" \
+  --served-model-name base --host 127.0.0.1 --port "$PORT" \
+  --max-model-len "$MAX_LEN" --gpu-memory-utilization "$VLLM_GPU_UTIL" \
+  --enable-lora --max-lora-rank "$LORA_R" --max-loras 2 > "$VLLM_LOG" 2>&1 &
+VLLM_PID=$!
+until curl -sf "localhost:$PORT/v1/models" >/dev/null; do
+  kill -0 "$VLLM_PID" 2>/dev/null || { echo "vLLM failed to start:"; tail -n 30 "$VLLM_LOG"; exit 1; }
+  sleep 10
+done
+echo "=== vLLM ready; training $MODEL -> $RUN_DIR ==="
+
+cd "$CODE_DIR"
+# Checkpoint and stop ~10 min before the walltime, so nothing is lost when the job is killed.
+LIMIT_MIN=$(( ${WALLTIME_MIN:-240} - 10 ))
+# shellcheck disable=SC2086  # TRAIN_ARGS is a list of options
+"$PY" -m training.train --model "$MODEL" --served-name base --vllm-url "http://localhost:$PORT" \
+  --questions "$BASE/data/bird/train/train.json" --db-root "$BASE/data/bird/train/train_databases" \
+  --out "$RUN_DIR" --max-len "$MAX_LEN" --lora-r "$LORA_R" --time-limit-min "$LIMIT_MIN" $TRAIN_ARGS
+echo "=== training job finished; on the laptop: bash scripts/hpc.sh fetch ==="

@@ -16,13 +16,18 @@
 #   DATA=bird SAMPLE=200 bash scripts/hpc.sh eval          # submit; first queue to start runs it
 #   bash scripts/hpc.sh fetch                              # later: copy the results to runs/eval/
 #
+# GRPO training (Phase 2), also as a batch job:
+#   SPLIT=train bash scripts/hpc.sh data                   # once: BIRD train (~30 GB) on scratch
+#   TRAIN_ARGS="--steps 200" bash scripts/hpc.sh train     # RUN=<name> resumes a run
+#   LORA=<run> DATA=bird SAMPLE=200 NO_THINK=1 bash scripts/hpc.sh eval   # score the trained adapter
+#
 # Storage: the job installs vLLM and downloads the model to the GPU node's temporary disk,
 # deleted when the job ends, so your HPC quota is not used. Optional: `setup` makes a
 # persistent install (~30 GB in scratch) so jobs start ~5-10 min faster.
 #
 # Settings (env vars): HPC_HOST, MODEL, SERVED_NAME, QUEUE, WALLTIME, PORT,
 #                      IQUEUE, IPORT, GPU_UTIL (interactive mode; no walltime: DTU rejects -W there),
-#                      QUEUES, DATA, SAMPLE, RESUME (eval mode)
+#                      QUEUES, DATA, SAMPLE, RESUME, NO_THINK, LORA (eval), RUN, TRAIN_ARGS (train)
 set -euo pipefail
 
 HPC_HOST="${HPC_HOST:-login.hpc.dtu.dk}"
@@ -56,6 +61,7 @@ SSH_OPTS=(-o ControlMaster=auto -o "ControlPath=$CM_PATH" -o ControlPersist=8h
           -o ServerAliveInterval=30 -o ServerAliveCountMax=6)
 JOB_PREFIX="sql-agent-vllm"
 EVAL_PREFIX="sql-agent-eval"
+TRAIN_PREFIX="sql-agent-train"
 
 # Run through a login shell so the LSF commands (bsub, bjobs, bkill) are on PATH.
 remote() { ssh "${SSH_OPTS[@]}" -o BatchMode=yes -o LogLevel=ERROR "$HPC_HOST" "bash -lc $(printf '%q' "$*")"; }
@@ -68,15 +74,22 @@ need_login() {
 # Remote snippets. Server files: ~/.sql-agent-rl/server.<jobid> = "<node> <jobid> <port>"
 # (older jobs wrote ~/.sql-agent-rl/server = "<node> <jobid>", port 8000).
 LIST_JOBS="bjobs -noheader -o 'jobid stat queue job_name:40' 2>/dev/null | awk '\$4 ~ /^$JOB_PREFIX/'"
-LIST_EVALS="bjobs -noheader -o 'jobid stat queue job_name:40' 2>/dev/null | awk '\$4 ~ /^$EVAL_PREFIX/'"
+LIST_EVALS="bjobs -noheader -o 'jobid stat queue job_name:40' 2>/dev/null | awk '\$4 ~ /^($EVAL_PREFIX|$TRAIN_PREFIX)/'"
 # DTU's LSF does not pass environment variables to batch jobs, so the job's settings are written
-# into the job script itself: job_script VAR=value ... prints serve_vllm.lsf with those exports.
+# into the job script itself: job_script FILE VAR=value ... prints FILE with those exports.
 job_script() {
-  local exports="" kv line
+  local file="$1" exports="" kv line; shift
   for kv in "$@"; do exports+="export ${kv%%=*}=$(printf '%q' "${kv#*=}")"$'\n'; done
   while IFS= read -r line; do
     if [[ "$line" == "# @SETTINGS@"* ]]; then printf '%s' "$exports"; else printf '%s\n' "$line"; fi
-  done < "$HERE/hpc/serve_vllm.lsf"
+  done < "$file"
+}
+# Upload a snapshot of the code as it is now (tracked + new files, not data/runs, ~100 KB) to
+# $BASE/code/<tag>, with data/bird linked to BIRD on scratch. Sets CODE.
+upload_code() {
+  CODE="$BASE/code/$1"
+  (cd "$HERE/.." && git ls-files -co --exclude-standard -z | COPYFILE_DISABLE=1 tar --no-xattrs -czf - --null -T -) \
+    | remote "mkdir -p '$CODE' && tar -xzf - -C '$CODE' && mkdir -p '$CODE/data' && ln -sfn '$BASE/data/bird' '$CODE/data/bird'"
 }
 remote_base() {
   BASE=$(remote 'cat $HOME/.sql-agent-rl/base 2>/dev/null') || true
@@ -100,25 +113,39 @@ case "${1:-}" in
     ;;
 
   data)
-    # BIRD dev (1.4 GB) into scratch, for `eval`. Uses the same download script as `make bird`.
+    # BIRD into scratch: dev (1.4 GB) for `eval`, SPLIT=train (~30 GB) for training.
+    # Runs on the HPC in the background (nohup), so it finishes even if this laptop disconnects.
     need_login; remote_base
-    remote "BIRD_DIR='$BASE/data/bird' bash -s" < "$HERE/download_bird.sh"
+    SPLIT="${SPLIT:-dev}"; LOG="\$HOME/.sql-agent-rl/logs/download-$SPLIT.log"
+    remote "mkdir -p \$HOME/.sql-agent-rl/logs && cat > \$HOME/.sql-agent-rl/download_bird.sh" \
+      < "$HERE/download_bird.sh"
+    remote "rm -f '$BASE/data/bird/$SPLIT.zip'; SPLIT='$SPLIT' BIRD_DIR='$BASE/data/bird' \
+      nohup bash \$HOME/.sql-agent-rl/download_bird.sh > $LOG 2>&1 < /dev/null &"
+    echo "Downloading BIRD $SPLIT on the HPC in the background (safe to disconnect)."
+    echo "Progress:  ssh $HPC_HOST tail -3 ~/.sql-agent-rl/logs/download-$SPLIT.log   (or: bash scripts/hpc.sh status)"
     ;;
 
   eval)
     # The GPU job serves the model AND runs the eval on the node, then exits; nothing depends on
     # this laptop. Submitted to several queues: the first job to start runs it, the others stop.
     need_login; remote_base
-    MODEL="${USER_MODEL:-Qwen/Qwen3-32B-AWQ}" SERVED_NAME="${USER_SERVED_NAME:-qwen3-32b}"
+    if [ -n "${LORA:-}" ]; then   # trained adapters are on top of Qwen3-4B
+      MODEL="${USER_MODEL:-Qwen/Qwen3-4B}" SERVED_NAME="${USER_SERVED_NAME:-qwen3-4b}"
+    else
+      MODEL="${USER_MODEL:-Qwen/Qwen3-32B-AWQ}" SERVED_NAME="${USER_SERVED_NAME:-qwen3-32b}"
+    fi
     DATA="${DATA:-bird}" QUEUES="${QUEUES:-gpua100 gpul40s gpua40}"
     if [ "$DATA" = bird ] && ! remote "[ -f '$BASE/data/bird/dev/dev.json' ]"; then
       echo "BIRD is not on the HPC yet. Run:  bash scripts/hpc.sh data" >&2; exit 1
     fi
-    TAG="$(date +%Y%m%d-%H%M%S)"; CODE="$BASE/code/$TAG"
-    # A snapshot of the code as it is now (tracked + new files, not data/runs), ~100 KB.
-    (cd "$HERE/.." && git ls-files -co --exclude-standard -z | COPYFILE_DISABLE=1 tar --no-xattrs -czf - --null -T -) \
-      | remote "mkdir -p '$CODE' && tar -xzf - -C '$CODE' && mkdir -p '$CODE/data' && ln -sfn '$BASE/data/bird' '$CODE/data/bird'"
-    EVAL_ARGS="--data $DATA${SAMPLE:+ --sample $SAMPLE}${LIMIT:+ --limit $LIMIT}"
+    TAG="$(date +%Y%m%d-%H%M%S)"; upload_code "$TAG"
+    EVAL_ARGS="--data $DATA${SAMPLE:+ --sample $SAMPLE}${LIMIT:+ --limit $LIMIT}${NO_THINK:+ --no-think}"
+    # LORA=<train run>[/<checkpoint dir>]: evaluate a trained adapter on top of MODEL.
+    LORA_PATH=""
+    if [ -n "${LORA:-}" ]; then
+      LORA_PATH="$BASE/runs/train/$LORA"; [[ "$LORA" == */* ]] || LORA_PATH="$LORA_PATH/checkpoint/adapter"
+      remote "[ -f '$LORA_PATH/adapter_config.json' ]" || { echo "No adapter at $LORA_PATH" >&2; exit 1; }
+    fi
     if [ -n "${RESUME:-}" ]; then
       RUN="$(basename "$RESUME")"
       if [ -d "$RESUME" ]; then   # a laptop run: upload it so the job can continue it
@@ -128,8 +155,8 @@ case "${1:-}" in
     fi
     echo "Eval $TAG: $MODEL, $EVAL_ARGS"
     for q in $QUEUES; do
-      job_script MODEL="$MODEL" SERVED_NAME="$SERVED_NAME" PORT="$PORT" \
-                 EVAL_ARGS="$EVAL_ARGS" EVAL_TAG="$TAG" CODE_DIR="$CODE" \
+      job_script "$HERE/hpc/serve_vllm.lsf" MODEL="$MODEL" SERVED_NAME="$SERVED_NAME" PORT="$PORT" \
+                 EVAL_ARGS="$EVAL_ARGS" EVAL_TAG="$TAG" CODE_DIR="$CODE" LORA_PATH="$LORA_PATH" \
         | remote "mkdir -p \$HOME/.sql-agent-rl/logs && bsub -q '$q' -W '$WALLTIME' -J '$EVAL_PREFIX-$TAG' \
                   -o \"\$HOME/.sql-agent-rl/logs/%J.out\"" || echo "  ($q: not submitted)"
     done
@@ -137,17 +164,49 @@ case "${1:-}" in
     echo "Progress:  bash scripts/hpc.sh status      Results:  bash scripts/hpc.sh fetch"
     ;;
 
+  train)
+    # GRPO training as a batch job (see scripts/hpc/train_grpo.lsf); safe to disconnect.
+    #   RUN=<name> continues an existing run from its last checkpoint.
+    need_login; remote_base
+    remote "[ -f '$BASE/data/bird/train/train.json' ]" \
+      || { echo "BIRD train is not on the HPC yet. Run:  SPLIT=train bash scripts/hpc.sh data" >&2; exit 1; }
+    TAG="$(date +%Y%m%d-%H%M%S)"; upload_code "$TAG"
+    RUN="${RUN:-$TAG}"; RUN_DIR="$BASE/runs/train/$RUN"
+    TRAIN_ARGS="${TRAIN_ARGS:-}"
+    remote "[ -f '$RUN_DIR/checkpoint/state.json' ]" && TRAIN_ARGS="$TRAIN_ARGS --resume"
+    TWALL="${WALLTIME_TRAIN:-24:00}"; WMIN=$(( 10#${TWALL%%:*} * 60 + 10#${TWALL##*:} ))
+    TQUEUES="${QUEUES:-gpua100 gpul40s}"
+    echo "Training run $RUN: ${USER_MODEL:-Qwen/Qwen3-4B}, $TRAIN_ARGS (walltime $TWALL)"
+    for q in $TQUEUES; do
+      # The 80 GB A100s, not the 40 GB ones. A command-line -R replaces ALL #BSUB -R lines of the
+      # job script, so the memory (per core: DTU's limit is per process) and single-host
+      # requirements are repeated here.
+      sel=""; [ "$q" = gpua100 ] && sel="-R 'select[gpu80gb] rusage[mem=16GB] span[hosts=1]'"
+      job_script "$HERE/hpc/train_grpo.lsf" MODEL="${USER_MODEL:-Qwen/Qwen3-4B}" RUN_TAG="$RUN" \
+                 RUN_DIR="$RUN_DIR" CODE_DIR="$CODE" TRAIN_ARGS="$TRAIN_ARGS" WALLTIME_MIN="$WMIN" \
+        | remote "mkdir -p \$HOME/.sql-agent-rl/logs && bsub -q '$q' -W '$TWALL' $sel -J '$TRAIN_PREFIX-$RUN' \
+                  -o \"\$HOME/.sql-agent-rl/logs/%J.out\"" || echo "  ($q: not submitted)"
+    done
+    echo "Submitted. You can disconnect now; the job keeps running."
+    echo "Progress:  bash scripts/hpc.sh status      Metrics:  bash scripts/hpc.sh fetch"
+    ;;
+
   fetch)
     # Copy eval results from scratch into runs/eval/ on this laptop (only new or changed files).
     need_login; remote_base
     mkdir -p "$HERE/../runs/eval"
     rsync -a -e "ssh ${SSH_OPTS[*]} -o BatchMode=yes" "$HPC_HOST:$BASE/runs/eval/" "$HERE/../runs/eval/"
+    if remote "[ -d '$BASE/runs/train' ]"; then   # training metrics and samples, not the weights
+      mkdir -p "$HERE/../runs/train"
+      rsync -a --exclude 'adapters/' --exclude 'checkpoint/' --exclude 'vllm.*.log' \
+        -e "ssh ${SSH_OPTS[*]} -o BatchMode=yes" "$HPC_HOST:$BASE/runs/train/" "$HERE/../runs/train/"
+    fi
     echo "Done. See:  make report"
     ;;
 
   serve)
     need_login
-    job_script MODEL="$MODEL" SERVED_NAME="$SERVED_NAME" PORT="$PORT" \
+    job_script "$HERE/hpc/serve_vllm.lsf" MODEL="$MODEL" SERVED_NAME="$SERVED_NAME" PORT="$PORT" \
       | remote "mkdir -p \$HOME/.sql-agent-rl/logs && bsub -q '$QUEUE' -W '$WALLTIME' -o \"\$HOME/.sql-agent-rl/logs/%J.out\""
     echo "Submitted. Then:  bash scripts/hpc.sh race"
     ;;
@@ -169,7 +228,9 @@ case "${1:-}" in
     remote "echo 'JOBID STAT QUEUE NAME'; $LIST_JOBS; $LIST_EVALS; echo;
             $FIND_READY" | sed 's/^READY/ready:/'
     remote 'f=$(ls -t $HOME/.sql-agent-rl/logs/*.out 2>/dev/null | head -1);
-            [ -n "$f" ] && { echo "== $f"; tail -n 8 "$f"; }; true'
+            [ -n "$f" ] && { echo "== $f"; tail -n 8 "$f"; };
+            for d in $HOME/.sql-agent-rl/logs/download-*.log; do
+              [ -f "$d" ] && { echo "== $d"; tail -n 2 "$d"; }; done; true'
     ;;
 
   race|wait)
@@ -223,5 +284,5 @@ case "${1:-}" in
     ;;
 
   *)
-    sed -n '2,26p' "$0"; exit 1 ;;
+    sed -n '2,32p' "$0"; exit 1 ;;
 esac

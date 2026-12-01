@@ -88,6 +88,11 @@ VLLM_ARGS=(serve "$MODEL"
   --gpu-memory-utilization "$GPU_UTIL"
   --enable-auto-tool-choice --tool-call-parser hermes
   --reasoning-parser qwen3)
+EVAL_MODEL="$SERVED_NAME"
+if [ -n "${LORA_PATH:-}" ]; then   # a trained LoRA adapter on top of MODEL, served as <name>-rl
+  VLLM_ARGS+=(--enable-lora --max-lora-rank 64 --lora-modules "$SERVED_NAME-rl=$LORA_PATH")
+  EVAL_MODEL="$SERVED_NAME-rl"
+fi
 
 if [ -z "${EVAL_ARGS:-}" ]; then
   # Serve mode: prints "ready" once the API answers, so `scripts/hpc.sh status` shows when to tunnel.
@@ -113,6 +118,6 @@ cd "$CODE_DIR"
 STATUS=0
 # shellcheck disable=SC2086  # EVAL_ARGS is a list of options
 OPENAI_BASE_URL="http://localhost:$PORT/v1" PYTHONUNBUFFERED=1 "${VLLM%/vllm}/python" -m eval.run_eval \
-  --backend openai --model "$SERVED_NAME" --out "$BASE/runs/eval" --workers 8 $EVAL_ARGS || STATUS=$?
+  --backend openai --model "$EVAL_MODEL" --out "$BASE/runs/eval" --workers 8 $EVAL_ARGS || STATUS=$?
 echo "=== eval finished (exit $STATUS); results in $BASE/runs/eval. On the laptop: bash scripts/hpc.sh fetch ==="
 exit $STATUS

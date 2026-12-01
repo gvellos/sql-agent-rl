@@ -19,8 +19,9 @@ DEFAULT_BASE_URL = os.environ.get("OPENAI_BASE_URL", "http://localhost:11434/v1"
 
 class OpenAICompatSession:
     def __init__(self, client: OpenAI, model: str, system: str, user: str,
-                 tools: list[dict[str, Any]], temperature: float, max_tokens: int):
-        self.client, self.model = client, model
+                 tools: list[dict[str, Any]], temperature: float, max_tokens: int,
+                 extra_body: dict[str, Any] | None = None):
+        self.client, self.model, self.extra_body = client, model, extra_body
         self.temperature, self.max_tokens = temperature, max_tokens
         self.tools = [
             {"type": "function", "function": {"name": t["name"], "description": t["description"],
@@ -35,7 +36,7 @@ class OpenAICompatSession:
     def step(self) -> Turn:
         resp = self.client.chat.completions.create(
             model=self.model, messages=self.messages, tools=self.tools,
-            temperature=self.temperature, max_tokens=self.max_tokens,
+            temperature=self.temperature, max_tokens=self.max_tokens, extra_body=self.extra_body,
         )
         msg = resp.choices[0].message
         calls: list[ToolCall] = []
@@ -73,11 +74,13 @@ class OpenAICompatSession:
 
 class OpenAICompatBackend:
     def __init__(self, model: str, base_url: str = DEFAULT_BASE_URL, api_key: str | None = None,
-                 temperature: float = 0.0, max_tokens: int = 2048):
-        self.name = f"openai-compat:{model}"
+                 temperature: float = 0.0, max_tokens: int = 2048, think: bool | None = None):
+        """think=False turns off Qwen3-style reasoning (chat template flag; vLLM only)."""
+        self.name = f"openai-compat:{model}" + ("" if think is None else f"(think={think})")
+        self.extra_body = None if think is None else {"chat_template_kwargs": {"enable_thinking": think}}
         self.model, self.temperature, self.max_tokens = model, temperature, max_tokens
         self.client = OpenAI(base_url=base_url, api_key=api_key or os.environ.get("OPENAI_API_KEY", "not-needed"))
 
     def new_session(self, system: str, user: str, tools: list[dict[str, Any]]) -> OpenAICompatSession:
         return OpenAICompatSession(self.client, self.model, system, user, tools,
-                                   self.temperature, self.max_tokens)
+                                   self.temperature, self.max_tokens, self.extra_body)

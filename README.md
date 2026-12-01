@@ -2,7 +2,7 @@
 
 Training a **small open LLM with reinforcement learning (GRPO)** to be a multi-step text-to-SQL agent, aiming to match a frontier model at a fraction of the cost, and serving it on **Kubernetes** with eval-gated deployment.
 
-> Status: **Phase 1 done (environment, agent loop, baselines); Phase 2 (GRPO training) next** 🚧
+> Status: **Phase 2: GRPO training pipeline works on DTU HPC; first full run in progress** 🚧
 
 ## How it works
 
@@ -33,9 +33,16 @@ The **same environment, tools and turn limit** are used for baselines, evaluatio
 |---|---|---|---|---|---|
 | **Qwen3-4B** (untrained; vLLM on DTU HPC, A100) | **44.0% ± 7** | 54.9% / 27.9% / 23.5% | 85% | 5.3 | 9.4k |
 | Qwen3-32B-AWQ (untrained, 8× larger; A40 / L40S) | 54.0% ± 7 | 60.7% / 45.9% / 35.3% | 97% | 4.3 | 6.7k |
+| Qwen3-4B, thinking off (the RL starting point) | 32.5% ± 6 | 41.0% / 16.4% / 29.4% | 74% | 7.0 | 8.5k (326 generated) |
 
 The 32B model gets 31 questions right that the 4B misses, and the 4B gets 11 that the 32B misses;
 81 of the 200 neither solves. **Target for RL: close the 10-point gap with the 4B model.**
+
+RL trains with Qwen3's thinking turned off: the model then writes ~13× fewer tokens per question
+(326 vs ~4,200) and answers ~9× faster, which makes rollouts affordable, but it scores 11.5
+points lower, mostly because it runs out of turns (24% of questions) instead of submitting.
+**The trained model is compared with this 32.5%, and the stretch goal is to pass the thinking
+4B (44%) without thinking.**
 
 Where the untrained 4B agent loses points (share of all 200 questions):
 
@@ -63,7 +70,7 @@ Llama can sometimes write the right query but never follows the agent protocol. 
 
 - [x] **Phase 1a**: read-only SQL environment, tools, execution-match reward, agent loop, eval harness
 - [x] **Phase 1b** (W1–2): BIRD dev baselines on the same 200 questions: Qwen3-4B 44.0%, Qwen3-32B 54.0%
-- [ ] **Phase 2** (W3–6): GRPO training on DTU HPC (TRL / verl + vLLM), optional SFT warm-start, reward ablations
+- [ ] **Phase 2** (W3–6): GRPO training on DTU HPC (own GRPO loop: vLLM rollouts + LoRA on one GPU) ✅ pipeline, 🚧 first 200-step run; then reward ablations
 - [ ] **Phase 3** (W7–8): Kubernetes: model serving, agent API, sandboxed SQL executors, chat UI
 - [ ] **Phase 4** (W9–10): eval jobs + MLflow registry with promotion gate, small/large model router, Grafana
 - [ ] **Phase 5** (W11): safety: prompt-injection tests (malicious text in DB rows), guardrails
@@ -87,38 +94,6 @@ python -m eval.run_eval --backend claude --model claude-opus-5-5 --data bird --l
 OPENAI_BASE_URL=http://localhost:8000/v1 python -m eval.run_eval --backend openai --model <name> --data bird
 ```
 
-### Large open model on DTU HPC (free, repo stays on the laptop)
-
-**Recommended: the whole evaluation runs as one GPU batch job**, so it keeps going when the laptop
-sleeps or disconnects. vLLM, the model weights and BIRD live once in HPC scratch (BLACKHOLE);
-each submission uploads a ~100 KB snapshot of the code.
-
-```bash
-bash scripts/hpc.sh login                           # SSH key passphrase + DTU password (reused for 8 h)
-bash scripts/hpc.sh setup && bash scripts/hpc.sh data   # once: vLLM + Qwen3-32B-AWQ + BIRD dev (~38 GB)
-DATA=bird SAMPLE=200 bash scripts/hpc.sh eval       # submitted to gpua100, gpul40s, gpua40: first to start runs it
-bash scripts/hpc.sh status                          # progress (any time, from anywhere)
-bash scripts/hpc.sh fetch && make report            # copy results to runs/eval/ and compare
-```
-
-`RESUME=runs/eval/<run>` continues an unfinished run (only the missing questions are run).
-
-**Interactive alternative:** the model runs on an HPC GPU, the agent and evaluation run on the
-laptop through an SSH tunnel. Good for debugging, but it needs the laptop to stay connected.
-(If the connection drops, the eval stops after 5 connection errors; continue with `RESUME=`.)
-
-```bash
-bash scripts/hpc.sh login     # once: SSH key passphrase + DTU password (reused for 8 h)
-bash scripts/hpc.sh serve     # batch GPU job (default: Qwen3-8B on gpuv100; QUEUE=gpua40 for Qwen3-32B)
-bash scripts/hpc.sh serve-i   # and/or interactive GPU: no queue, shared A100; keep it running
-bash scripts/hpc.sh race      # use the first job that answers, cancel the others
-bash scripts/hpc.sh tunnel    # localhost:8000 -> that GPU node
-make eval-hpc DATA=bird SAMPLE=200
-bash scripts/hpc.sh stop      # free the GPU(s) and close the tunnel
-```
-
-Example (the Qwen3-4B baseline above): `MODEL=Qwen/Qwen3-4B SERVED_NAME=qwen3-4b bash scripts/hpc.sh serve-i`.
-
 ### Looking at results
 
 ```bash
@@ -139,7 +114,7 @@ Each eval run writes `runs/eval/<run>/traces.jsonl` (full agent traces) and `sum
 | `sql_agent/agent.py` | provider-agnostic multi-turn agent loop |
 | `sql_agent/backends/` | Claude (Anthropic SDK) and OpenAI-compatible (vLLM / Ollama) backends |
 | `eval/run_eval.py` | benchmark runner: accuracy, turns, tokens, failure modes |
-| `training/` | GRPO training (Phase 2) |
+| `training/` | GRPO: token-level rollouts with the same agent loop, group advantages, LoRA trainer |
 | `deploy/k8s/` | Kubernetes manifests (Phase 3) |
 | `data/toy/` | small deterministic test database |
 

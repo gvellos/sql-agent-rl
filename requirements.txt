@@ -1,9 +1,10 @@
 # Agent, environment and evaluation
 anthropic>=0.60      # Claude frontier baseline
 openai>=1.50         # client for OpenAI-compatible servers (vLLM, Ollama) running the open models
+httpx>=0.27          # raw vLLM endpoints for RL rollouts (token ids, LoRA hot-loading)
 
 # Dev
 pytest>=8.0
 ruff>=0.6
 
-# RL training (GRPO) dependencies are added in Phase 2: see training/README.md
+# RL training (GRPO, on the HPC GPU node only): torch, transformers, peft, vllm

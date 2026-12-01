@@ -98,6 +98,8 @@ def main() -> None:
     ap.add_argument("--sample", type=int, default=None,
                     help="random N questions, the same N for every model (fixed seed)")
     ap.add_argument("--max-turns", type=int, default=10)
+    ap.add_argument("--no-think", action="store_true",
+                    help="turn off Qwen3 reasoning (as in RL training), via the chat template")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out", type=Path, default=Path("runs/eval"))
     ap.add_argument("--resume", type=Path, default=None, metavar="RUN_DIR",
@@ -109,7 +111,8 @@ def main() -> None:
     examples = load_examples(questions, db_root, limit=args.limit)
     if args.sample and args.sample < len(examples):
         examples = random.Random(SAMPLE_SEED).sample(examples, args.sample)
-    backend = make_backend(args.backend, args.model)
+    backend = (make_backend(args.backend, args.model, think=False) if args.no_think
+               else make_backend(args.backend, args.model))
 
     subset = f"s{args.sample}" if args.sample else (f"n{args.limit}" if args.limit else "all")
     done: list[dict] = []
@@ -122,7 +125,7 @@ def main() -> None:
         print(f"Resuming {run_dir}: {len(done)} finished, {len(examples)} to run")
     else:
         run_dir = (args.out / f"{time.strftime('%Y%m%d-%H%M%S')}_{args.data}-{subset}_"
-                              f"{args.model.replace('/', '_')}")
+                              f"{args.model.replace('/', '_')}{'-nothink' if args.no_think else ''}")
         run_dir.mkdir(parents=True, exist_ok=True)
     total = len(done) + len(examples)
     print(f"Evaluating {backend.name} on {len(examples)} {args.data} questions -> {run_dir}")
