@@ -5,6 +5,7 @@
     python -m eval.report failures qwen3          # wrong answers of the latest run matching "qwen3"
     python -m eval.report trace qwen3 3           # full agent conversation for question #3
     python -m eval.report compare llama3.2 qwen3  # per-question differences between two runs
+    python -m eval.report train grpo-v1 [--svg f] # GRPO training curves (runs/train/), optional chart
 
 A run is selected by any part of its folder name (model, dataset or date); the newest match wins.
 """
@@ -182,11 +183,16 @@ def cmd_compare(a: Run, b: Run) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", nargs="?", default="summary", choices=["summary", "failures", "trace", "compare"])
+    ap.add_argument("command", nargs="?", default="summary", choices=["summary", "failures", "trace", "compare", "train"])
     ap.add_argument("args", nargs="*", help="run name (part of it), question index, or two runs for compare")
     ap.add_argument("--all", action="store_true", help="summary: show every run, not just the latest")
     ap.add_argument("--runs-dir", type=Path, default=RUNS_DIR)
+    ap.add_argument("--svg", type=Path, default=None, help="train: also write the learning curves as SVG")
     opts = ap.parse_args()
+    if opts.command == "train":
+        from training.report import cmd_train
+        cmd_train(opts.args[0] if opts.args else "", opts.svg)
+        return
     runs = load_runs(opts.runs_dir)
 
     if opts.command == "summary":

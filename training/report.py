@@ -1,0 +1,291 @@
+"""Training report for a GRPO run: learning curves, trends and warning signs.
+
+    python -m eval.report train grpo-v1                 # table + trends + warnings
+    python -m eval.report train grpo-v1 --svg docs/training-grpo-v1.svg   # also a chart
+
+Reads runs/train/<run>/metrics.jsonl (copied from the HPC by `scripts/hpc.sh fetch`).
+Every step trains on different questions, so single steps are noisy: trends are judged on
+10-step averages, comparing the first fifth of the run with the last fifth.
+No plotting library is needed: the chart is written as a plain SVG file.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import statistics
+from collections.abc import Callable
+from pathlib import Path
+
+TRAIN_DIR = Path("runs/train")
+WINDOW = 10
+SPARK = "▁▂▃▄▅▆▇█"
+
+
+def pct(x: float) -> str:
+    return f"{x * 100:.1f}%"
+
+
+def num(x: float) -> str:
+    return f"{x:.2f}"
+
+
+def whole(x: float) -> str:
+    return f"{x:,.0f}"
+
+
+# (metrics key, label, formatter, "good" direction: +1 up is good, -1 down is good, 0 neutral)
+CURVES: list[tuple[str, str, Callable[[float], str], int]] = [
+    ("accuracy", "Correct", pct, +1),
+    ("submit_rate", "Submitted", pct, +1),
+    ("turns", "Turns per episode", num, -1),
+    ("gen_tokens", "Generated tokens per episode", whole, 0),
+]
+
+
+def find_train_run(query: str, root: Path = TRAIN_DIR) -> Path:
+    runs = sorted(p.parent for p in root.glob("*/metrics.jsonl"))
+    matches = [r for r in runs if query.lower() in r.name.lower()]
+    if not matches:
+        raise SystemExit(f"No training run matches '{query}' in {root}/. "
+                         "Copy runs from the HPC with:  bash scripts/hpc.sh fetch\n  "
+                         + "\n  ".join(r.name for r in runs))
+    return matches[-1]
+
+
+def load_metrics(run_dir: Path) -> list[dict]:
+    lines = (run_dir / "metrics.jsonl").read_text().splitlines()
+    rows = [json.loads(line) for line in lines if line.strip()]
+    # A resumed run may repeat a step: keep the latest record of each.
+    return sorted({r["step"]: r for r in rows}.values(), key=lambda r: r["step"])
+
+
+def moving_average(xs: list[float], window: int = WINDOW) -> list[float]:
+    """Trailing mean over up to `window` points (shorter at the start)."""
+    out, total = [], 0.0
+    for i, x in enumerate(xs):
+        total += x
+        if i >= window:
+            total -= xs[i - window]
+        out.append(total / min(i + 1, window))
+    return out
+
+
+def sparkline(xs: list[float], width: int = 40) -> str:
+    if not xs:
+        return ""
+    step = max(1, len(xs) // width)
+    pts = [statistics.fmean(xs[i:i + step]) for i in range(0, len(xs), step)]
+    lo, hi = min(pts), max(pts)
+    if hi - lo < 1e-12:
+        return SPARK[3] * len(pts)
+    return "".join(SPARK[round((p - lo) / (hi - lo) * (len(SPARK) - 1))] for p in pts)
+
+
+def ends(xs: list[float]) -> tuple[float, float]:
+    """Mean of the first and of the last fifth of the run (at least one step each)."""
+    k = max(1, len(xs) // 5)
+    return statistics.fmean(xs[:k]), statistics.fmean(xs[-k:])
+
+
+def warnings(rows: list[dict]) -> list[str]:
+    """Signs that training is not doing what we want (empty list = nothing suspicious)."""
+    out: list[str] = []
+    if len(rows) < 2 * WINDOW:
+        out.append(f"Only {len(rows)} steps: too early to judge trends (wait for ~{2 * WINDOW}+).")
+        return out
+    col = {k: [r.get(k, 0) for r in rows] for k in rows[0]}
+    acc0, acc1 = ends(col["accuracy"])
+    rew0, rew1 = ends(col["reward"])
+    sub0, sub1 = ends(col["submit_rate"])
+    if rew1 - rew0 > 0.05 and acc1 - acc0 < 0.01:
+        out.append("Reward rises but accuracy does not: the model may be farming the shaping terms "
+                   "(submit bonus / fewer turns) instead of getting answers right.")
+    if sub1 - sub0 > 0.1 and acc1 - acc0 < 0:
+        out.append("Submits more but is right less often: possibly submitting too early.")
+    signal = [r["groups_with_signal"] / max(r["groups"], 1) for r in rows]
+    if ends(signal)[1] < 0.3:
+        out.append("Few questions still give a learning signal (all attempts score the same): "
+                   "the data is too easy or too hard for the model now.")
+    tok0, tok1 = ends(col["gen_tokens"])
+    if tok1 > 2 * tok0:
+        out.append(f"Generated tokens per episode doubled ({tok0:.0f} -> {tok1:.0f}): watch for rambling.")
+    elif tok1 < 0.5 * tok0:
+        out.append(f"Generated tokens per episode halved ({tok0:.0f} -> {tok1:.0f}): watch for collapse.")
+    gn = col["grad_norm"]
+    median = statistics.median(gn) or 1e-9
+    spikes = [r["step"] for r in rows if r["grad_norm"] > 5 * median]
+    if spikes:
+        out.append(f"Gradient-norm spikes (>5x median) at steps {spikes[:8]}.")
+    if any(r["loss"] != r["loss"] for r in rows):
+        out.append("NaN loss in the metrics.")
+    infra = sum(r.get("infra_errors", 0) for r in rows)
+    if infra:
+        out.append(f"{infra} episodes failed for server reasons (left out of training).")
+    return out
+
+
+def render_text(run_dir: Path, rows: list[dict]) -> str:
+    cfg_path = run_dir / "config.json"
+    cfg = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
+    total = cfg.get("steps", "?")
+    lines = [f"Training run {run_dir.name}: {len(rows)}/{total} steps"]
+    if cfg:
+        lines.append(f"  {cfg.get('model')}, {cfg.get('questions_per_step')} questions x "
+                     f"{cfg.get('group_size')} attempts per step, lr {cfg.get('lr')}, "
+                     f"LoRA r={cfg.get('lora_r')}, KL {cfg.get('kl')}, thinking {'on' if cfg.get('think') else 'off'}")
+    if not rows:
+        return "\n".join(lines + ["  (no steps logged yet)"])
+    step_s = [r["step_s"] for r in rows]
+    if isinstance(total, int) and len(rows) < total:
+        eta_h = statistics.fmean(step_s[-WINDOW:]) * (total - rows[-1]["step"]) / 3600
+        lines.append(f"  {statistics.fmean(step_s):.0f} s per step; about {eta_h:.1f} h to go")
+    lines.append("")
+
+    # Trends: first fifth vs last fifth of the run, plus a sparkline of the 10-step average.
+    lines.append(f"{'':30s}{'start':>9s}{'now':>9s}{'change':>10s}   10-step average over the run")
+    for key, label, fmt, good in [("reward", "Reward", num, +1), *CURVES]:
+        xs = [r[key] for r in rows]
+        a, b = ends(xs)
+        delta = b - a
+        sign = "+" if delta >= 0 else "-"
+        change = (f"{sign}{abs(delta) * 100:.1f} pt" if fmt is pct else f"{sign}{fmt(abs(delta))}")
+        verdict = ""
+        if good and abs(delta) > 1e-9 and len(rows) >= 2 * WINDOW:
+            verdict = " ✓" if (delta > 0) == (good > 0) else " ✗"
+        lines.append(f"  {label:28s}{fmt(a):>9s}{fmt(b):>9s}{change:>10s}{verdict:2s} "
+                     f"{sparkline(moving_average(xs))}")
+
+    # Averages per block of 10 steps.
+    lines.append("")
+    lines.append(f"  {'steps':>9s}  {'reward':>7s}  {'correct':>8s}  {'submit':>7s}  {'turns':>5s}  "
+                 f"{'tokens':>6s}  {'signal':>6s}  {'grad':>6s}  {'s/step':>6s}")
+    for i in range(0, len(rows), WINDOW):
+        blk = rows[i:i + WINDOW]
+
+        def m(k, blk=blk):
+            return statistics.fmean(r[k] for r in blk)
+
+        sig = statistics.fmean(r["groups_with_signal"] / max(r["groups"], 1) for r in blk)
+        lines.append(f"  {blk[0]['step']:>4d}-{blk[-1]['step']:<4d}  {m('reward'):7.3f}  {pct(m('accuracy')):>8s}  "
+                     f"{pct(m('submit_rate')):>7s}  {m('turns'):5.2f}  {m('gen_tokens'):6.0f}  "
+                     f"{pct(sig):>6s}  {m('grad_norm'):6.3f}  {m('step_s'):6.0f}")
+
+    warns = warnings(rows)
+    lines.append("")
+    lines += ["Warnings:"] + [f"  ! {w}" for w in warns] if warns else ["No warning signs."]
+    lines.append("")
+    lines.append("Note: these are training questions, a different set each step. The real test is the "
+                 "eval on BIRD dev:\n  LORA=<run> NO_THINK=1 DATA=bird SAMPLE=200 bash scripts/hpc.sh eval")
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- SVG chart
+
+SVG_STYLE = """
+  .surface { fill: #fcfcfb; }
+  .title { fill: #0b0b0b; font: 600 15px system-ui, -apple-system, sans-serif; }
+  .subtitle, .tick, .endlabel-sub { fill: #52514e; font: 12px system-ui, -apple-system, sans-serif; }
+  .panel-title { fill: #0b0b0b; font: 600 13px system-ui, -apple-system, sans-serif; }
+  .endlabel { fill: #0b0b0b; font: 600 12px system-ui, -apple-system, sans-serif; }
+  .grid { stroke: #e7e6e2; stroke-width: 1; }
+  .raw { stroke: #2a78d6; stroke-opacity: 0.28; stroke-width: 1; fill: none; }
+  .avg { stroke: #2a78d6; stroke-width: 2; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+  .dot { fill: #2a78d6; stroke: #fcfcfb; stroke-width: 2; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #1a1a19; }
+    .title, .panel-title, .endlabel { fill: #f0efec; }
+    .subtitle, .tick, .endlabel-sub { fill: #c3c2b7; }
+    .grid { stroke: #3a3936; }
+    .raw { stroke: #3987e5; }
+    .avg { stroke: #3987e5; }
+    .dot { fill: #3987e5; stroke: #1a1a19; }
+  }
+"""
+
+
+def nice_ticks(lo: float, hi: float, n: int = 4) -> list[float]:
+    """About n round tick values covering [lo, hi]."""
+    if hi - lo < 1e-12:
+        hi = lo + 1
+    raw = (hi - lo) / n
+    mag = 10 ** math.floor(math.log10(raw))
+    step = next(s * mag for s in (1, 2, 2.5, 5, 10) if s * mag >= raw)
+    start = math.floor(lo / step) * step
+    ticks, t = [], start
+    while t <= hi + step * 0.5:
+        ticks.append(round(t, 10))
+        t += step
+    return ticks
+
+
+def _panel(x0: float, y0: float, w: float, h: float, steps: list[int], xs: list[float],
+           title: str, fmt: Callable[[float], str], is_pct: bool) -> list[str]:
+    out = [f'<text class="panel-title" x="{x0}" y="{y0 - 22}">{title}</text>']
+    avg = moving_average(xs)
+    lo, hi = min(xs), max(xs)
+    if is_pct:
+        lo, hi = max(0.0, lo), min(1.0, hi)
+    ticks = nice_ticks(lo, hi)
+    lo, hi = ticks[0], ticks[-1]
+    left = 44   # room for tick labels
+    pw, ph = w - left - 56, h   # right margin for the end label
+    s0, s1 = steps[0], max(steps[-1], steps[0] + 1)
+
+    def px(s):
+        return x0 + left + (s - s0) / (s1 - s0) * pw
+
+    def py(v):
+        return y0 + ph - (v - lo) / (hi - lo) * ph
+
+    for t in ticks:
+        y = py(t)
+        out.append(f'<line class="grid" x1="{x0 + left}" x2="{x0 + left + pw}" y1="{y:.1f}" y2="{y:.1f}"/>')
+        label = f"{t * 100:.0f}%" if is_pct else (f"{t:,.0f}" if abs(t) >= 10 else f"{t:g}")
+        out.append(f'<text class="tick" x="{x0 + left - 6}" y="{y + 4:.1f}" text-anchor="end">{label}</text>')
+    for s in (s0, s1):
+        out.append(f'<text class="tick" x="{px(s):.1f}" y="{y0 + ph + 18}" text-anchor="middle">{s}</text>')
+    out.append(f'<text class="tick" x="{x0 + left + pw / 2:.1f}" y="{y0 + ph + 18}" '
+               f'text-anchor="middle">step</text>')
+
+    def path(vals):
+        return " ".join(f"{'M' if i == 0 else 'L'}{px(s):.1f},{py(v):.1f}" for i, (s, v) in enumerate(zip(steps, vals)))
+
+    out.append(f'<path class="raw" d="{path(xs)}"><title>{title}, per step</title></path>')
+    out.append(f'<path class="avg" d="{path(avg)}"><title>{title}, {WINDOW}-step average</title></path>')
+    ex, ey = px(steps[-1]), py(avg[-1])
+    out.append(f'<circle class="dot" cx="{ex:.1f}" cy="{ey:.1f}" r="4"><title>step {steps[-1]}: '
+               f'{fmt(avg[-1])} ({WINDOW}-step average)</title></circle>')
+    out.append(f'<text class="endlabel" x="{ex + 9:.1f}" y="{ey + 4:.1f}">{fmt(avg[-1])}</text>')
+    return out
+
+
+def render_svg(run_dir: Path, rows: list[dict]) -> str:
+    width, panel_w, panel_h = 880, 400, 150   # 20 + 400 + 40 + 400 + 20 = 880
+    gap_x, top, row_gap = 40, 104, 236
+    steps = [r["step"] for r in rows]
+    parts = [(f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{top + 2 * row_gap - 30}" '
+             f'viewBox="0 0 {width} {top + 2 * row_gap - 30}" role="img" '
+             f'aria-label="GRPO training curves for {run_dir.name}">'),
+             f"<style>{SVG_STYLE}</style>",
+             '<rect class="surface" width="100%" height="100%" rx="8"/>',
+             f'<text class="title" x="20" y="30">GRPO training: {run_dir.name}</text>',
+             (f'<text class="subtitle" x="20" y="50">Training questions (a new set each step). '
+             f'Thin line: per step; bold line: {WINDOW}-step average, last value labelled.</text>')]
+    for i, (key, label, fmt, _) in enumerate(CURVES):
+        col, row = i % 2, i // 2
+        x0 = 20 + col * (panel_w + gap_x)
+        y0 = top + row * row_gap
+        parts += _panel(x0, y0, panel_w, panel_h, steps, [r[key] for r in rows], label, fmt, fmt is pct)
+    parts.append("</svg>")
+    return "\n".join(parts)
+
+
+def cmd_train(query: str, svg: Path | None = None, root: Path = TRAIN_DIR) -> None:
+    run_dir = find_train_run(query, root)
+    rows = load_metrics(run_dir)
+    print(render_text(run_dir, rows))
+    if svg and rows:
+        svg.parent.mkdir(parents=True, exist_ok=True)
+        svg.write_text(render_svg(run_dir, rows))
+        print(f"\nChart written to {svg}")

@@ -1,4 +1,4 @@
-.PHONY: setup toy bird test lint eval-local eval-claude eval-hpc report
+.PHONY: setup toy bird test lint eval-local eval-claude eval-hpc report train-report
 
 report:         ## compare all evaluation runs (see eval/report.py for more views)
 	python -m eval.report
@@ -30,3 +30,8 @@ eval-hpc:       ## model served on DTU HPC through the SSH tunnel (see scripts/h
 		|| { echo "No model at localhost:8000. Is 'bash scripts/hpc.sh tunnel' running?"; exit 1; }; \
 	OPENAI_BASE_URL=http://localhost:8000/v1 python -m eval.run_eval --backend openai \
 		--model $$MODEL --data $(DATA) $(if $(SAMPLE),--sample $(SAMPLE)) $(if $(RESUME),--resume $(RESUME)) --workers 8
+
+RUN ?= grpo-v1
+train-report:   ## fetch a GRPO run from the HPC, print its curves and write docs/training-<run>.svg
+	bash scripts/hpc.sh fetch
+	python -m eval.report train $(RUN) --svg docs/training-$(RUN).svg
