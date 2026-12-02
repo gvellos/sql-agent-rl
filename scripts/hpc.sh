@@ -139,7 +139,15 @@ case "${1:-}" in
     if [ "$DATA" = bird ] && ! remote "[ -f '$BASE/data/bird/dev/dev.json' ]"; then
       echo "BIRD is not on the HPC yet. Run:  bash scripts/hpc.sh data" >&2; exit 1
     fi
-    TAG="$(date +%Y%m%d-%H%M%S)"; upload_code "$TAG"
+    # EVAL_TAG=<tag of a submitted eval>: send more copies of that same eval to other queues
+    # (QUEUES=...); they share its code and lock, so still only one of them runs it.
+    if [ -n "${EVAL_TAG:-}" ]; then
+      TAG="$EVAL_TAG"
+      CODE="$BASE/code/$TAG"
+      remote "[ -d '$CODE' ]" || { echo "No uploaded code for eval $TAG." >&2; exit 1; }
+    else
+      TAG="$(date +%Y%m%d-%H%M%S)"; upload_code "$TAG"
+    fi
     EVAL_ARGS="--data $DATA${SAMPLE:+ --sample $SAMPLE}${LIMIT:+ --limit $LIMIT}${NO_THINK:+ --no-think}"
     # LORA=<train run>: evaluate its saved checkpoints (every 10 steps; STEPS="50 200" for some),
     # all served by one vLLM and scored one after another. Step 0 = the untrained base model.
@@ -171,12 +179,25 @@ case "${1:-}" in
       EVAL_ARGS="$EVAL_ARGS --resume $BASE/runs/eval/$RUN"
     fi
     echo "Eval $TAG: $MODEL, $EVAL_ARGS"
+    # Nodes that can't see the BLACKHOLE scratch disk (EXCLUDE_HOSTS="" to allow all). A command-line
+    # -R replaces all #BSUB -R lines of the job script, so its memory and host requests are repeated.
+    EXCLUDE_HOSTS="${EXCLUDE_HOSTS-n-62-13-15}"
+    sel=""
+    if [ -n "$EXCLUDE_HOSTS" ]; then
+      sel="select[$(printf "hname!='%s' && " $EXCLUDE_HOSTS | sed 's/ && $//')] rusage[mem=16GB] span[hosts=1]"
+    fi
+    n_sub=0
     for q in $QUEUES; do
-      job_script "$HERE/hpc/serve_vllm.lsf" MODEL="$MODEL" SERVED_NAME="$SERVED_NAME" PORT="$PORT" \
+      if [[ "$q" == gpuv100* ]]; then
+        # The persistent install's PyTorch (CUDA 13) has no kernels for V100 (compute capability 7.0).
+        echo "  ($q: skipped, V100s can't run the installed PyTorch)"; continue
+      fi
+      if job_script "$HERE/hpc/serve_vllm.lsf" MODEL="$MODEL" SERVED_NAME="$SERVED_NAME" PORT="$PORT" \
                  EVAL_ARGS="$EVAL_ARGS" EVAL_TAG="$TAG" CODE_DIR="$CODE" LORA_MODULES="$LORA_MODULES" EVAL_MODELS="$EVAL_MODELS" \
-        | remote "mkdir -p \$HOME/.sql-agent-rl/logs && bsub -q '$q' -W '$WALLTIME' -J '$EVAL_PREFIX-$TAG' \
-                  -o \"\$HOME/.sql-agent-rl/logs/%J.out\"" || echo "  ($q: not submitted)"
+        | remote "mkdir -p \$HOME/.sql-agent-rl/logs && bsub -q '$q' -W '$WALLTIME' -J '$EVAL_PREFIX-$TAG' ${sel:+-R \"$sel\"} \
+                  -o \"\$HOME/.sql-agent-rl/logs/%J.out\""; then n_sub=$((n_sub + 1)); else echo "  ($q: not submitted)"; fi
     done
+    [ "$n_sub" -gt 0 ] || { echo "Nothing was submitted." >&2; exit 1; }
     echo "Submitted. You can disconnect now; the job keeps running."
     echo "Progress:  bash scripts/hpc.sh status      Results:  bash scripts/hpc.sh fetch"
     ;;
@@ -198,7 +219,13 @@ case "${1:-}" in
       # The 80 GB A100s, not the 40 GB ones. A command-line -R replaces ALL #BSUB -R lines of the
       # job script, so the memory (per core: DTU's limit is per process) and single-host
       # requirements are repeated here.
-      sel=""; [ "$q" = gpua100 ] && sel="-R 'select[gpu80gb] rusage[mem=16GB] span[hosts=1]'"
+      # Also skips the nodes that can't see BLACKHOLE (EXCLUDE_HOSTS, see `eval`).
+      conds=(); [ "$q" = gpua100 ] && conds+=("gpu80gb")
+      for h in ${EXCLUDE_HOSTS-n-62-13-15}; do conds+=("hname!='$h'"); done
+      sel=""
+      if [ ${#conds[@]} -gt 0 ]; then
+        sel="-R \"select[$(printf '%s && ' "${conds[@]}" | sed 's/ && $//')] rusage[mem=16GB] span[hosts=1]\""
+      fi
       job_script "$HERE/hpc/train_grpo.lsf" MODEL="${USER_MODEL:-Qwen/Qwen3-4B}" RUN_TAG="$RUN" \
                  RUN_DIR="$RUN_DIR" CODE_DIR="$CODE" TRAIN_ARGS="$TRAIN_ARGS" WALLTIME_MIN="$WMIN" \
         | remote "mkdir -p \$HOME/.sql-agent-rl/logs && bsub -q '$q' -W '$TWALL' $sel -J '$TRAIN_PREFIX-$RUN' \
