@@ -121,6 +121,12 @@ def warnings(rows: list[dict]) -> list[str]:
         out.append(f"Gradient-norm spikes (>5x median) at steps {spikes[:8]}.")
     if any(r["loss"] != r["loss"] for r in rows):
         out.append("NaN loss in the metrics.")
+    ent = [r["entropy"] for r in rows if r.get("entropy")]
+    if len(ent) >= 2 * WINDOW and ends(ent)[1] > 1.5 * ends(ent)[0]:
+        out.append(f"Token entropy rose {ends(ent)[0]:.2f} -> {ends(ent)[1]:.2f}: outputs are getting more random.")
+    for r in rows:
+        if r.get("event"):
+            out.append(f"Step {r['step']}: {r['event']}.")
     infra = sum(r.get("infra_errors", 0) for r in rows)
     if infra:
         out.append(f"{infra} episodes failed for server reasons (left out of training).")
@@ -159,7 +165,10 @@ def render_text(run_dir: Path, rows: list[dict], eval_dir: Path = EVAL_DIR) -> s
     if cfg:
         lines.append(f"  {cfg.get('model')}, {cfg.get('questions_per_step')} questions x "
                      f"{cfg.get('group_size')} attempts per step, lr {cfg.get('lr')}, "
-                     f"LoRA r={cfg.get('lora_r')}, KL {cfg.get('kl')}, thinking {'on' if cfg.get('think') else 'off'}")
+                     f"LoRA r={cfg.get('lora_r')}, KL {cfg.get('kl')}"
+                     + (f" (target {cfg['kl_target']})" if cfg.get("kl_target") else "")
+                     + (f", advantage norm {cfg['adv_norm']}" if cfg.get("adv_norm") else "")
+                     + f", thinking {'on' if cfg.get('think') else 'off'}")
     if not rows:
         return "\n".join(lines + ["  (no steps logged yet)"])
     step_s = [r["step_s"] for r in rows]
@@ -185,17 +194,19 @@ def render_text(run_dir: Path, rows: list[dict], eval_dir: Path = EVAL_DIR) -> s
     # Averages per block of 10 steps.
     lines.append("")
     lines.append(f"  {'steps':>9s}  {'reward':>7s}  {'correct':>8s}  {'submit':>7s}  {'turns':>5s}  "
-                 f"{'tokens':>6s}  {'signal':>6s}  {'grad':>6s}  {'s/step':>6s}")
+                 f"{'tokens':>6s}  {'signal':>6s}  {'grad':>6s}  {'entropy':>7s}  {'s/step':>6s}")
     for i in range(0, len(rows), WINDOW):
         blk = rows[i:i + WINDOW]
 
         def m(k, blk=blk):
-            return statistics.fmean(r[k] for r in blk)
+            return statistics.fmean(r.get(k, 0) for r in blk)
 
         sig = statistics.fmean(r["groups_with_signal"] / max(r["groups"], 1) for r in blk)
         lines.append(f"  {blk[0]['step']:>4d}-{blk[-1]['step']:<4d}  {m('reward'):7.3f}  {pct(m('accuracy')):>8s}  "
                      f"{pct(m('submit_rate')):>7s}  {m('turns'):5.2f}  {m('gen_tokens'):6.0f}  "
-                     f"{pct(sig):>6s}  {m('grad_norm'):6.3f}  {m('step_s'):6.0f}")
+                     f"{pct(sig):>6s}  {m('grad_norm'):6.3f}  "
+                     + (f"{m('entropy'):7.3f}" if "entropy" in blk[0] else f"{'-':>7s}")
+                     + f"  {m('step_s'):6.0f}")
 
     dev = dev_checkpoints(run_dir.name, eval_dir)
     lines.append("")
