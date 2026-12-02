@@ -56,8 +56,11 @@ echo "=== vLLM ready; training $MODEL -> $RUN_DIR ==="
 cd "$CODE_DIR"
 # Checkpoint and stop ~10 min before the walltime, so nothing is lost when the job is killed.
 LIMIT_MIN=$(( ${WALLTIME_MIN:-240} - 10 ))
+# expandable_segments: the trainer reuses fragmented GPU memory instead of failing on one long
+# batch (grpo-v3 crashed at step 172 with 2.5 GB free but not in one piece). Trainer only: vLLM
+# manages its own memory.
 # shellcheck disable=SC2086  # TRAIN_ARGS is a list of options
-"$PY" -m training.train --model "$MODEL" --served-name base --vllm-url "http://localhost:$PORT" \
+PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True "$PY" -m training.train --model "$MODEL" --served-name base --vllm-url "http://localhost:$PORT" \
   --questions "$BASE/data/bird/train/train.json" --db-root "$BASE/data/bird/train/train_databases" \
   --out "$RUN_DIR" --max-len "$MAX_LEN" --lora-r "$LORA_R" --time-limit-min "$LIMIT_MIN" $TRAIN_ARGS
 echo "=== training job finished; on the laptop: bash scripts/hpc.sh fetch ==="
