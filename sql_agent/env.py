@@ -71,8 +71,11 @@ def connect_readonly(db_path: str | Path) -> sqlite3.Connection:
     return conn
 
 
-def execute(conn: sqlite3.Connection, query: str, timeout_s: float = QUERY_TIMEOUT_S) -> tuple[list[str], list[tuple]]:
-    """Execute a single read-only query with a timeout. Returns (column names, rows)."""
+def execute(conn: sqlite3.Connection, query: str, timeout_s: float = QUERY_TIMEOUT_S,
+            max_rows: int | None = None) -> tuple[list[str], list[tuple]]:
+    """Execute a single read-only query with a timeout. Returns (column names, rows).
+
+    max_rows: fetch at most this many rows (None = all; the reward needs the full result)."""
     q = query.strip().rstrip(";").strip()
     if not q:
         raise SQLError("Empty query.")
@@ -85,7 +88,7 @@ def execute(conn: sqlite3.Connection, query: str, timeout_s: float = QUERY_TIMEO
     conn.set_progress_handler(lambda: int(time.monotonic() > deadline), 10_000)
     try:
         cur = conn.execute(q)
-        rows = cur.fetchall()
+        rows = cur.fetchall() if max_rows is None else cur.fetchmany(max_rows)
         cols = [d[0] for d in cur.description or []]
     except sqlite3.OperationalError as e:
         if "interrupted" in str(e):

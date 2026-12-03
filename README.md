@@ -176,6 +176,17 @@ python -m eval.run_eval --backend claude --model claude-opus-5-5 --data bird --l
 OPENAI_BASE_URL=http://localhost:8000/v1 python -m eval.run_eval --backend openai --model <name> --data bird
 ```
 
+### Agent API
+
+```bash
+make api            # http://localhost:8080; models and databases: see api/config.py
+curl -N localhost:8080/api/ask/stream -H 'Content-Type: application/json' \
+  -d '{"question": "How many customers are from Denmark?", "db_id": "shop", "model": "grpo-v3"}'
+```
+
+The API runs the same agent loop, tools and read-only sandbox as the evaluation, streams every
+model turn and tool result, then the submitted SQL and its result table (first 200 rows).
+
 ### Looking at results
 
 ```bash
@@ -196,6 +207,7 @@ Each eval run writes `runs/eval/<run>/traces.jsonl` (full agent traces) and `sum
 | `sql_agent/agent.py` | provider-agnostic multi-turn agent loop |
 | `sql_agent/backends/` | Claude (Anthropic SDK) and OpenAI-compatible (vLLM / Ollama) backends |
 | `eval/run_eval.py` | benchmark runner: accuracy, turns, tokens, failure modes |
+| `api/` | agent API (FastAPI): models, databases, `/api/ask` and `/api/ask/stream` (each agent step as a Server-Sent Event) |
 | `training/` | GRPO: token-level rollouts with the same agent loop, group advantages, LoRA trainer |
 | `deploy/k8s/` | Kubernetes manifests (Phase 3) |
 | `data/toy/` | small deterministic test database |

@@ -6,6 +6,7 @@ for evaluation now and as an RL rollout later.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -49,8 +50,16 @@ class Episode:
 
 
 def run_episode(backend: Backend, env: SQLEnv, question: str, evidence: str = "",
-                max_turns: int = 10, max_nudges: int = 2) -> Episode:
+                max_turns: int = 10, max_nudges: int = 2,
+                on_event: Callable[[dict[str, Any]], None] | None = None) -> Episode:
+    """on_event: called with each trace entry as it happens (the API streams them to the UI)."""
     ep = Episode(question=question)
+
+    def log(entry: dict[str, Any]) -> None:
+        ep.trace.append(entry)
+        if on_event is not None:
+            on_event(entry)
+
     session = backend.new_session(SYSTEM_PROMPT, build_user_prompt(question, evidence), TOOLS)
     nudges = 0
 
@@ -61,8 +70,8 @@ def run_episode(backend: Backend, env: SQLEnv, question: str, evidence: str = ""
             ep.input_tokens += turn.input_tokens
             ep.output_tokens += turn.output_tokens
             ep.model = turn.model or ep.model
-            ep.trace.append({"role": "assistant", "text": turn.text,
-                             "tool_calls": [{"name": c.name, "args": c.args} for c in turn.tool_calls]})
+            log({"role": "assistant", "text": turn.text,
+                 "tool_calls": [{"name": c.name, "args": c.args} for c in turn.tool_calls]})
 
             if turn.refused:
                 ep.stop = "refused"
@@ -74,7 +83,7 @@ def run_episode(backend: Backend, env: SQLEnv, question: str, evidence: str = ""
                     break
                 nudges += 1
                 session.add_user_text(NUDGE)
-                ep.trace.append({"role": "user", "text": NUDGE})
+                log({"role": "user", "text": NUDGE})
                 continue
 
             results: list[tuple[Any, ToolResult]] = []
@@ -88,8 +97,7 @@ def run_episode(backend: Backend, env: SQLEnv, question: str, evidence: str = ""
                     res = env.call(call.name, call.args)
                     done = done or res.done
                 results.append((call, res))
-                ep.trace.append({"role": "tool", "name": call.name, "content": res.content,
-                                 "is_error": res.is_error})
+                log({"role": "tool", "name": call.name, "content": res.content, "is_error": res.is_error})
             session.add_tool_results(results)
 
             if done:
@@ -99,7 +107,7 @@ def run_episode(backend: Backend, env: SQLEnv, question: str, evidence: str = ""
             ep.stop = "max_turns"
     except Exception as e:  # noqa: BLE001 - one failed episode must not stop an eval run
         ep.stop = "error"
-        ep.trace.append({"role": "error", "text": f"{type(e).__name__}: {e}"})
+        log({"role": "error", "text": f"{type(e).__name__}: {e}"})
 
     ep.submitted_sql = env.submitted_sql
     ep.last_ok_sql = env.submitted_sql or env.last_ok_sql

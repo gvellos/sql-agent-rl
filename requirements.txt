@@ -3,6 +3,10 @@ anthropic>=0.60      # Claude frontier baseline
 openai>=1.50         # client for OpenAI-compatible servers (vLLM, Ollama) running the open models
 httpx>=0.27          # raw vLLM endpoints for RL rollouts (token ids, LoRA hot-loading)
 
+# Agent API (Phase 3)
+fastapi>=0.115
+uvicorn>=0.30
+
 # Dev
 pytest>=8.0
 ruff>=0.6

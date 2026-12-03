@@ -1,4 +1,4 @@
-.PHONY: setup toy bird test lint eval-local eval-claude eval-hpc report train-report
+.PHONY: setup toy bird test lint eval-local eval-claude eval-hpc report train-report api
 
 report:         ## compare all evaluation runs (see eval/report.py for more views)
 	python -m eval.report
@@ -35,3 +35,6 @@ RUN ?= grpo-v1
 train-report:   ## fetch a GRPO run from the HPC, print its curves and write docs/training-<run>.svg
 	bash scripts/hpc.sh fetch
 	python -m eval.report train $(RUN) --svg docs/training-$(RUN).svg
+
+api:            ## agent API on :8080 (models: SQL_AGENT_MODELS, default grpo-v3 + qwen3-4b on OPENAI_BASE_URL)
+	uvicorn api.app:app --port 8080
