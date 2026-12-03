@@ -2,7 +2,7 @@
 
 Training a **small open LLM with reinforcement learning (GRPO)** to be a multi-step text-to-SQL agent, aiming to match a frontier model at a fraction of the cost, and serving it on **Kubernetes** with eval-gated deployment.
 
-> Status: **Phase 2: GRPO lifts Qwen3-4B from 31.4% to 46.9% on the full BIRD dev set** (thinking off, 11 databases never seen in training) 🚧
+> Status: **Phase 2: GRPO lifts Qwen3-4B from 31.4% to 46.9% on the full BIRD dev set, tying an untrained Qwen3-32B (47.1%) in the same mode** (thinking off, 11 databases never seen in training) 🚧
 
 ## How it works
 
@@ -44,22 +44,38 @@ The **same environment, tools and turn limit** are used for baselines, evaluatio
   released checkpoint. Thinking off, it also beats the untrained 4B *with* thinking on the 200-question
   sample (51–53% vs 44%) while writing ~7× fewer tokens.
 
-| Dev database (unseen) | Questions | Untrained | GRPO step 110 |
-|---|---|---|---|
-| superhero | 129 | 45.7% | 69.8% |
-| student_club | 158 | 40.5% | 60.8% |
-| codebase_community | 186 | 43.5% | 58.1% |
-| european_football_2 | 129 | 34.9% | 53.5% |
-| debit_card_specializing | 64 | 31.2% | 45.3% |
-| thrombosis_prediction | 163 | 25.8% | 42.3% |
-| toxicology | 145 | 26.9% | 42.1% |
-| formula_1 | 174 | 24.7% | 40.2% |
-| card_games | 191 | 25.1% | 37.7% |
-| financial | 106 | 26.4% | 34.0% |
-| california_schools | 89 | 14.6% | 21.3% |
+| Dev database (unseen) | Questions | 4B untrained | **4B + GRPO** | 32B, thinking off | 32B, thinking on |
+|---|---|---|---|---|---|
+| superhero | 129 | 45.7% | **69.8%** | 67.4% | 79.1% |
+| student_club | 158 | 40.5% | **60.8%** | 59.5% | 69.6% |
+| codebase_community | 186 | 43.5% | **58.1%** | 52.2% | 63.4% |
+| european_football_2 | 129 | 34.9% | **53.5%** | 50.4% | 62.8% |
+| debit_card_specializing | 64 | 31.2% | **45.3%** | 29.7% | 40.6% |
+| thrombosis_prediction | 163 | 25.8% | **42.3%** | 48.5% | 40.5% |
+| toxicology | 145 | 26.9% | **42.1%** | 44.8% | 50.3% |
+| formula_1 | 174 | 24.7% | **40.2%** | 37.4% | 44.8% |
+| card_games | 191 | 25.1% | **37.7%** | 41.9% | 48.2% |
+| financial | 106 | 26.4% | **34.0%** | 40.6% | 46.2% |
+| california_schools | 89 | 14.6% | **21.3%** | 32.6% | 41.6% |
 
 The smallest gains are on schemas with cryptic column names and codes (`california_schools`,
-`financial`), where the answer depends on domain knowledge more than on agent behaviour.
+`financial`), where the answer depends on domain knowledge more than on agent behaviour; that is
+also where the 8× larger model keeps its lead.
+
+### Against an 8× larger model: Qwen3-32B on the same 1,533 questions
+
+| Model | Execution accuracy | Simple / Moderate / Challenging | Submit rate | Turns | Generated tokens / question |
+|---|---|---|---|---|---|
+| **Qwen3-4B + GRPO, thinking off** | **46.9% ± 2.5** | 55.1% / 36.0% / 29.0% | 88% | 6.0 | 639 |
+| Qwen3-32B-AWQ, untrained, thinking off | 47.1% ± 2.5 | 52.6% / 40.3% / 33.8% | 98% | 5.4 | 208 |
+| Qwen3-32B-AWQ, untrained, thinking on | 54.2% ± 2.5 | 61.9% / 45.7% / 32.4% | 96% | 4.2 | 2,730 |
+
+- **In the same fast mode, the trained 4B ties the 32B**: 198 questions only ours solves, 202 only the
+  32B solves (p = 0.88). Before training the 4B was 15.7 points behind.
+- **With long reasoning, the 32B leads by 7.3 points** (p ≈ 10⁻⁸), at 4.3× the generated tokens of our
+  model and with an 8× larger model computing each token.
+- **The models fail on different questions.** Picking whichever of ours and the thinking 32B is right
+  would reach 63.4%, the motivation for the small/large router in Phase 4.
 
 ### How training got there: grpo-v1 collapsed, grpo-v3 is stable
 
@@ -136,7 +152,7 @@ Llama can sometimes write the right query but never follows the agent protocol. 
 
 - [x] **Phase 1a**: read-only SQL environment, tools, execution-match reward, agent loop, eval harness
 - [x] **Phase 1b** (W1–2): BIRD dev baselines on the same 200 questions: Qwen3-4B 44.0%, Qwen3-32B 54.0%
-- [ ] **Phase 2** (W3–6): GRPO training on DTU HPC (own GRPO loop: vLLM rollouts + LoRA on one GPU) ✅ pipeline, ✅ stable run: 31.4% → 46.9% on full dev; 🚧 Qwen3-32B on full dev, reward ablation
+- [ ] **Phase 2** (W3–6): GRPO training on DTU HPC (own GRPO loop: vLLM rollouts + LoRA on one GPU) ✅ pipeline, ✅ stable run: 31.4% → 46.9% on full dev; ✅ ties Qwen3-32B (thinking off) on full dev; 🚧 reward ablation
 - [ ] **Phase 3** (W7–8): Kubernetes: model serving, agent API, sandboxed SQL executors, chat UI
 - [ ] **Phase 4** (W9–10): eval jobs + MLflow registry with promotion gate, small/large model router, Grafana
 - [ ] **Phase 5** (W11): safety: prompt-injection tests (malicious text in DB rows), guardrails
