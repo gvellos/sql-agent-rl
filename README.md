@@ -2,7 +2,7 @@
 
 Training a **small open LLM with reinforcement learning (GRPO)** to be a multi-step text-to-SQL agent, aiming to match a frontier model at a fraction of the cost, and serving it on **Kubernetes** with eval-gated deployment.
 
-> Status: **Phase 2: GRPO training pipeline works on DTU HPC; first full run in progress** 🚧
+> Status: **Phase 2: GRPO lifts Qwen3-4B from 31.4% to 46.9% on the full BIRD dev set** (thinking off, 11 databases never seen in training) 🚧
 
 ## How it works
 
@@ -25,9 +25,75 @@ Training a **small open LLM with reinforcement learning (GRPO)** to be a multi-s
 
 The **same environment, tools and turn limit** are used for baselines, evaluation and RL rollouts, so every model is compared under identical conditions.
 
-## Results so far
+## Results
 
-### BIRD dev (fixed random sample of 200 questions, seed 42)
+### GRPO training: full BIRD dev (1,533 questions scored, thinking off)
+
+| Model | Execution accuracy | Simple / Moderate / Challenging | Submit rate | Turns | Generated tokens / question |
+|---|---|---|---|---|---|
+| Qwen3-4B, untrained | 31.4% ± 2.3 | 39.2% / 20.7% / 15.9% | 79% | 6.7 | 322 |
+| **Qwen3-4B + GRPO (grpo-v3, step 110)** | **46.9% ± 2.5** | 55.1% / 36.0% / 29.0% | 88% | 6.0 | 639 |
+| grpo-v3, step 130 | 46.3% | 55.2% / 33.6% / 29.7% | | | |
+| grpo-v3, step 170 (last) | 46.3% | 54.8% / 33.6% / 32.4% | | | |
+
+- **+15.5 points.** Paired with the untrained model, step 110 fixes 314 questions and breaks 77 (sign test p ≈ 10⁻³⁴).
+- **Generalises to unseen databases.** BIRD dev uses 11 databases, none of them in the ~70 training
+  databases, and all 11 improve (below). The model learns how to explore a schema and test queries,
+  not one schema.
+- **Stable plateau.** Steps 110, 130 and 170 are within noise of each other (p ≥ 0.6), so step 110 is the
+  released checkpoint. Thinking off, it also beats the untrained 4B *with* thinking on the 200-question
+  sample (51–53% vs 44%) while writing ~7× fewer tokens.
+
+| Dev database (unseen) | Questions | Untrained | GRPO step 110 |
+|---|---|---|---|
+| superhero | 129 | 45.7% | 69.8% |
+| student_club | 158 | 40.5% | 60.8% |
+| codebase_community | 186 | 43.5% | 58.1% |
+| european_football_2 | 129 | 34.9% | 53.5% |
+| debit_card_specializing | 64 | 31.2% | 45.3% |
+| thrombosis_prediction | 163 | 25.8% | 42.3% |
+| toxicology | 145 | 26.9% | 42.1% |
+| formula_1 | 174 | 24.7% | 40.2% |
+| card_games | 191 | 25.1% | 37.7% |
+| financial | 106 | 26.4% | 34.0% |
+| california_schools | 89 | 14.6% | 21.3% |
+
+The smallest gains are on schemas with cryptic column names and codes (`california_schools`,
+`financial`), where the answer depends on domain knowledge more than on agent behaviour.
+
+### How training got there: grpo-v1 collapsed, grpo-v3 is stable
+
+![grpo-v3 training curves and dev accuracy per checkpoint](docs/training-grpo-v3.svg)
+
+**grpo-v1** (constant lr, fixed KL penalty) improved dev accuracy from 29% to 43.5% by step 80, then
+collapsed in a few steps: gradient-norm spikes at every step from 81, generated tokens per episode
+from ~240 to ~2,900, and reward to zero as the model produced gibberish
+([chart](docs/training-grpo-v1.svg)).
+
+**grpo-v3** adds guards in [`training/stability.py`](training/stability.py) and the trainer:
+
+| Change | What it prevents |
+|---|---|
+| lr warmup + cosine decay (1e-5) | large steps late in the run, when the policy is already far from the base |
+| adaptive KL penalty (target 0.02, floor 0.01) | slow drift away from the base model |
+| Dr. GRPO advantages (no per-group std division) | over-weighting groups that are almost all right or all wrong |
+| dynamic sampling (DAPO): 48 questions sampled, 16 mixed groups trained | steps with no learning signal (all 8 attempts equal) |
+| overlong penalty | rambling episodes that end at the token limit |
+| gradient/entropy alarms → roll back to the last checkpoint, halve the lr | the collapse itself, if it starts anyway |
+
+It trained for 171 steps (~12.5 h on one L40S); one alarm fired (step 151, gradient norm 5× normal)
+and the rollback recovered. On the same 200 dev questions, grpo-v3 step 110 beats grpo-v1's best
+checkpoint by 10 points (32 questions fixed, 12 broken, p = 0.004).
+
+| Dev accuracy, 200 questions | step 0 | 20 | 40 | 60 | 80 | 110 | 140 | 170 |
+|---|---|---|---|---|---|---|---|---|
+| grpo-v1 | 29.0% | 39.5% | 41.0% | 40.5% | 43.5% | collapsed | | |
+| grpo-v3 | 29.0% | 44.5% | 45.5% | 46.5% | 49.0% | 53.5% | 49.0% | 51.0% |
+
+Step 110 was picked as the best of 17 trained checkpoints on these 200 questions, so its 53.5% is optimistic;
+the full-dev 46.9% above is the number to quote.
+
+### Untrained baselines: BIRD dev (fixed random sample of 200 questions, seed 42)
 
 | Model | Execution accuracy | Simple / Moderate / Challenging | Submit rate | Turns | Tokens / question |
 |---|---|---|---|---|---|
@@ -70,7 +136,7 @@ Llama can sometimes write the right query but never follows the agent protocol. 
 
 - [x] **Phase 1a**: read-only SQL environment, tools, execution-match reward, agent loop, eval harness
 - [x] **Phase 1b** (W1–2): BIRD dev baselines on the same 200 questions: Qwen3-4B 44.0%, Qwen3-32B 54.0%
-- [ ] **Phase 2** (W3–6): GRPO training on DTU HPC (own GRPO loop: vLLM rollouts + LoRA on one GPU) ✅ pipeline, 🚧 first 200-step run; then reward ablations
+- [ ] **Phase 2** (W3–6): GRPO training on DTU HPC (own GRPO loop: vLLM rollouts + LoRA on one GPU) ✅ pipeline, ✅ stable run: 31.4% → 46.9% on full dev; 🚧 Qwen3-32B on full dev, reward ablation
 - [ ] **Phase 3** (W7–8): Kubernetes: model serving, agent API, sandboxed SQL executors, chat UI
 - [ ] **Phase 4** (W9–10): eval jobs + MLflow registry with promotion gate, small/large model router, Grafana
 - [ ] **Phase 5** (W11): safety: prompt-injection tests (malicious text in DB rows), guardrails
