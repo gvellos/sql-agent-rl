@@ -22,6 +22,9 @@
 #   LORA=<run> DATA=bird SAMPLE=200 NO_THINK=1 bash scripts/hpc.sh eval   # score every checkpoint
 #   (STEPS="0 100 200" for some of them; then: python -m eval.report train <run>)
 #
+# Serve the trained model for the agent API (Phase 3), then race + tunnel as above:
+#   LORA=grpo-v3/adapters/step_110 WALLTIME=08:00 bash scripts/hpc.sh serve
+#
 # Storage: the job installs vLLM and downloads the model to the GPU node's temporary disk,
 # deleted when the job ends, so your HPC quota is not used. Optional: `setup` makes a
 # persistent install (~30 GB in scratch) so jobs start ~5-10 min faster.
@@ -95,6 +98,14 @@ upload_code() {
 remote_base() {
   BASE=$(remote 'cat $HOME/.sql-agent-rl/base 2>/dev/null') || true
   [ -n "$BASE" ] || { echo "No persistent install on the HPC yet. Run:  bash scripts/hpc.sh setup" >&2; exit 1; }
+}
+# bsub -R for jobs that read the BLACKHOLE scratch disk: skip nodes that can't see it
+# (EXCLUDE_HOSTS="" to allow all). A command-line -R replaces all #BSUB -R lines of the job
+# script, so its memory and host requests are repeated.
+scratch_select() {
+  local hosts="${EXCLUDE_HOSTS-n-62-13-15}"
+  [ -n "$hosts" ] || return 0
+  echo "select[$(printf "hname!='%s' && " $hosts | sed 's/ && $//')] rusage[mem=16GB] span[hosts=1]"
 }
 FIND_READY='for f in $HOME/.sql-agent-rl/server $HOME/.sql-agent-rl/server.*; do
   [ -f "$f" ] || continue; read -r node job port < "$f"; port=${port:-8000}
@@ -179,13 +190,7 @@ case "${1:-}" in
       EVAL_ARGS="$EVAL_ARGS --resume $BASE/runs/eval/$RUN"
     fi
     echo "Eval $TAG: $MODEL, $EVAL_ARGS"
-    # Nodes that can't see the BLACKHOLE scratch disk (EXCLUDE_HOSTS="" to allow all). A command-line
-    # -R replaces all #BSUB -R lines of the job script, so its memory and host requests are repeated.
-    EXCLUDE_HOSTS="${EXCLUDE_HOSTS-n-62-13-15}"
-    sel=""
-    if [ -n "$EXCLUDE_HOSTS" ]; then
-      sel="select[$(printf "hname!='%s' && " $EXCLUDE_HOSTS | sed 's/ && $//')] rusage[mem=16GB] span[hosts=1]"
-    fi
+    sel=$(scratch_select)
     n_sub=0
     for q in $QUEUES; do
       if [[ "$q" == gpuv100* ]]; then
@@ -250,8 +255,28 @@ case "${1:-}" in
 
   serve)
     need_login
-    job_script "$HERE/hpc/serve_vllm.lsf" MODEL="$MODEL" SERVED_NAME="$SERVED_NAME" PORT="$PORT" \
-      | remote "mkdir -p \$HOME/.sql-agent-rl/logs && bsub -q '$QUEUE' -W '$WALLTIME' -o \"\$HOME/.sql-agent-rl/logs/%J.out\""
+    queues="$QUEUE" LORA_MODULES="" sel=""
+    if [ -n "${LORA:-}" ]; then
+      # LORA=<train run>/adapters/step_<n>: serve that trained adapter (as <train run>, or LORA_NAME)
+      # next to its base model Qwen3-4B, e.g. for the agent API. The adapter is on scratch, so this
+      # needs the persistent install; submitted to several queues, `race` keeps the first one.
+      remote_base
+      MODEL="${USER_MODEL:-Qwen/Qwen3-4B}" SERVED_NAME="${USER_SERVED_NAME:-qwen3-4b}"
+      path="$BASE/runs/train/$LORA"
+      remote "[ -f '$path/adapter_config.json' ]" || { echo "No adapter at $path" >&2; exit 1; }
+      LORA_MODULES="${LORA_NAME:-${LORA%%/*}}=$path"
+      queues="${QUEUES:-gpua100 gpul40s gpua40}" sel=$(scratch_select)
+      echo "Serving $MODEL as $SERVED_NAME, adapter ${LORA_MODULES%%=*} ($path)"
+    fi
+    for q in $queues; do
+      if [ -n "$LORA_MODULES" ] && [[ "$q" == gpuv100* ]]; then
+        echo "  ($q: skipped, V100s can't run the installed PyTorch)"; continue
+      fi
+      job_script "$HERE/hpc/serve_vllm.lsf" MODEL="$MODEL" SERVED_NAME="$SERVED_NAME" PORT="$PORT" \
+          LORA_MODULES="$LORA_MODULES" \
+        | remote "mkdir -p \$HOME/.sql-agent-rl/logs && bsub -q '$q' -W '$WALLTIME' ${sel:+-R \"$sel\"} \
+                  -o \"\$HOME/.sql-agent-rl/logs/%J.out\"" || echo "  ($q: not submitted)"
+    done
     echo "Submitted. Then:  bash scripts/hpc.sh race"
     ;;
 

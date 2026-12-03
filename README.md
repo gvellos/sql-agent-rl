@@ -186,6 +186,17 @@ curl -N localhost:8080/api/ask/stream -H 'Content-Type: application/json' \
 
 The API runs the same agent loop, tools and read-only sandbox as the evaluation, streams every
 model turn and tool result, then the submitted SQL and its result table (first 200 rows).
+Open http://localhost:8080 for the chat UI (`ui/`, plain HTML/JS, no build step): pick a model and
+a database, try an example question or type your own, and watch each step of the agent; example
+questions are also checked against their reference SQL.
+
+To use the trained model, serve it on DTU HPC and tunnel it to `localhost:8000`:
+
+```bash
+LORA=grpo-v3/adapters/step_110 WALLTIME=08:00 bash scripts/hpc.sh serve   # grpo-v3 + base Qwen3-4B
+bash scripts/hpc.sh race && bash scripts/hpc.sh tunnel
+make api
+```
 
 ### Looking at results
 
@@ -207,6 +218,7 @@ Each eval run writes `runs/eval/<run>/traces.jsonl` (full agent traces) and `sum
 | `sql_agent/agent.py` | provider-agnostic multi-turn agent loop |
 | `sql_agent/backends/` | Claude (Anthropic SDK) and OpenAI-compatible (vLLM / Ollama) backends |
 | `eval/run_eval.py` | benchmark runner: accuracy, turns, tokens, failure modes |
+| `ui/` | chat UI served by the API: model and database pickers, live step timeline, final SQL and result table |
 | `api/` | agent API (FastAPI): models, databases, `/api/ask` and `/api/ask/stream` (each agent step as a Server-Sent Event) |
 | `training/` | GRPO: token-level rollouts with the same agent loop, group advantages, LoRA trainer |
 | `deploy/k8s/` | Kubernetes manifests (Phase 3) |

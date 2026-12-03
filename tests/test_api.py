@@ -75,3 +75,27 @@ def test_no_answer_and_large_results(toy_db):
     body = client(toy_db, [Turn(tool_calls=[call("submit_answer", query=big)])]).post(
         "/api/ask", json={"question": "q", "db_id": "shop", "model": "fake"}).json()
     assert len(body["result"]["rows"]) == RESULT_ROWS and body["result"]["truncated"]
+
+
+def test_examples_and_reference_check(toy_db):
+    from api.config import Example
+    ex = Example(id="shop:1", db_id="shop", question="How many Danish customers?", evidence="",
+                 difficulty="simple", sql=GOLD)
+    app = create_app(models={"fake": ModelConfig(name="fake", model="fake")}, databases={"shop": toy_db},
+                     examples={"shop": [ex]}, make_backend=lambda cfg: ScriptedBackend(solving_turns()))
+    c = TestClient(app)
+    assert c.get("/api/databases/shop/examples").json() == [
+        {"id": "shop:1", "question": ex.question, "evidence": "", "difficulty": "simple"}]
+
+    req = {"question": ex.question, "db_id": "shop", "model": "fake", "example_id": "shop:1"}
+    body = c.post("/api/ask", json=req).json()
+    assert body["correct"] is True and body["reference_sql"] == GOLD
+    # an edited question is no longer the example: no verdict, no reference shown
+    body = c.post("/api/ask", json={**req, "question": "How many customers?"}).json()
+    assert body["correct"] is None and body["reference_sql"] is None
+    assert c.post("/api/ask", json={**req, "example_id": "shop:999"}).status_code == 404
+
+
+def test_ui_is_served(toy_db):
+    page = client(toy_db, []).get("/")
+    assert page.status_code == 200 and "SQL Agent" in page.text

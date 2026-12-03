@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SQL Agent</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">⌗</span>
+      <div>
+        <h1>SQL Agent</h1>
+        <p class="tagline">Ask a question in plain English; a small RL-trained model explores the database and writes the SQL.</p>
+      </div>
+    </div>
+    <div class="pickers">
+      <label>Model
+        <select id="model"></select>
+      </label>
+      <label>Database
+        <select id="database"></select>
+      </label>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <section>
+        <h2>Try a question</h2>
+        <ul id="examples" class="examples"></ul>
+      </section>
+      <section>
+        <h2>Schema <span id="table-count" class="muted"></span></h2>
+        <div id="schema" class="schema"></div>
+      </section>
+    </aside>
+
+    <main>
+      <form id="ask" class="ask">
+        <textarea id="question" rows="2" placeholder="e.g. How many customers live in Denmark?" required></textarea>
+        <details class="hint">
+          <summary>Add a hint (optional)</summary>
+          <input id="evidence" placeholder="Domain knowledge the database doesn't spell out, e.g. 'rich = balance > 1000'">
+        </details>
+        <div class="ask-row">
+          <span id="model-note" class="muted"></span>
+          <button id="submit" type="submit">Ask</button>
+        </div>
+      </form>
+      <div id="runs"></div>
+      <p id="empty" class="empty">Pick an example question or type your own.</p>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
