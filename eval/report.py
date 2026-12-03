@@ -5,6 +5,7 @@
     python -m eval.report failures qwen3          # wrong answers of the latest run matching "qwen3"
     python -m eval.report trace qwen3 3           # full agent conversation for question #3
     python -m eval.report compare llama3.2 qwen3  # per-question differences between two runs
+    python -m eval.report breakdown base grpo     # why answers are wrong, runs side by side
     python -m eval.report train grpo-v1 [--svg f] # GRPO training curves (runs/train/), optional chart
 
 A run is selected by any part of its folder name (model, dataset or date); the newest match wins.
@@ -181,13 +182,26 @@ def cmd_compare(a: Run, b: Run) -> None:
                 print(f"   - {q}")
 
 
+def cmd_breakdown(runs: list[Run], db_root: Path) -> None:
+    from .failures import OUTCOMES, breakdown
+
+    counts = [breakdown(r.results, db_root) for r in runs]
+    totals = [sum(c.values()) for c in counts]
+    rows = [[label] + [f"{100 * c[key] / t:.1f}%" if t else "-" for c, t in zip(counts, totals, strict=True)]
+            for key, label in OUTCOMES if any(c[key] for c in counts)]
+    print(table(rows, ["outcome (share of all questions)"] + [r.name for r in runs]))
+    print(f"\nscored questions: {', '.join(str(t) for t in totals)} (reference query failures excluded)")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", nargs="?", default="summary", choices=["summary", "failures", "trace", "compare", "train"])
+    ap.add_argument("command", nargs="?", default="summary", choices=["summary", "failures", "trace", "compare", "train", "breakdown"])
     ap.add_argument("args", nargs="*", help="run name (part of it), question index, or two runs for compare")
     ap.add_argument("--all", action="store_true", help="summary: show every run, not just the latest")
     ap.add_argument("--runs-dir", type=Path, default=RUNS_DIR)
     ap.add_argument("--svg", type=Path, default=None, help="train: also write the learning curves as SVG")
+    ap.add_argument("--db-root", type=Path, default=Path("data/bird/dev/dev_databases"),
+                    help="breakdown: where the runs' databases are")
     opts = ap.parse_args()
     if opts.command == "train":
         from training.report import cmd_train
@@ -207,6 +221,10 @@ def main() -> None:
         if len(opts.args) != 2:
             raise SystemExit("usage: python -m eval.report compare <run A> <run B>")
         cmd_compare(find_run(runs, opts.args[0]), find_run(runs, opts.args[1]))
+    elif opts.command == "breakdown":
+        if not opts.args:
+            raise SystemExit("usage: python -m eval.report breakdown <run> [<run> ...]")
+        cmd_breakdown([find_run(runs, a) for a in opts.args], opts.db_root)
 
 
 if __name__ == "__main__":

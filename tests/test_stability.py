@@ -77,3 +77,20 @@ def test_kl_coefficient_has_a_floor():
     for _ in range(20):
         ctl.update(0.0003)
     assert ctl.coef == 0.01
+
+
+def test_reward_flags_default_to_shaped_and_allow_binary(monkeypatch):
+    import sys
+
+    from sql_agent.reward import RewardConfig, shaped_reward
+    from training.train import parse_args
+
+    monkeypatch.setattr(sys, "argv", ["train", "--out", "x"])
+    a = parse_args()
+    assert (a.submit_bonus, a.step_penalty) == (RewardConfig.submitted_bonus, RewardConfig.step_penalty)
+
+    monkeypatch.setattr(sys, "argv", ["train", "--out", "x", "--submit-bonus", "0", "--step-penalty", "0"])
+    a = parse_args()
+    binary = RewardConfig(submitted_bonus=a.submit_bonus, step_penalty=a.step_penalty)
+    assert shaped_reward(True, True, 7, False, binary) == 1.0
+    assert shaped_reward(False, True, 3, False, binary) == 0.0

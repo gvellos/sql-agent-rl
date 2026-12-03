@@ -88,6 +88,11 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--workers", type=int, default=64, help="concurrent episodes")
     ap.add_argument("--gold-timeout", type=float, default=15.0, help="skip questions with slower gold SQL")
     ap.add_argument("--pred-timeout", type=float, default=10.0)
+    # Reward: 1 for a correct answer, plus light shaping (sql_agent.reward.RewardConfig).
+    # --submit-bonus 0 --step-penalty 0 is the binary reward (the reward ablation).
+    ap.add_argument("--submit-bonus", type=float, default=RewardConfig.submitted_bonus,
+                    help="reward for ending with a valid submit_answer")
+    ap.add_argument("--step-penalty", type=float, default=RewardConfig.step_penalty, help="penalty per turn")
     # Bookkeeping
     ap.add_argument("--save-every", type=int, default=10)
     ap.add_argument("--time-limit-min", type=float, default=None,
@@ -209,7 +214,7 @@ def main() -> None:
 
     current = publish(state["step"])   # step 0: the zero-initialised adapter = the base model
     t_start = time.monotonic()
-    reward_cfg = RewardConfig()
+    reward_cfg = RewardConfig(submitted_bonus=args.submit_bonus, step_penalty=args.step_penalty)
     qps = args.questions_per_step
     n_draw = math.ceil(qps * args.oversample) if not args.keep_uninformative else qps
     cursor = state["cursor"] if state["cursor"] is not None else state["step"] * qps   # grpo-v1 resume

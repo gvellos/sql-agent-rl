@@ -77,11 +77,35 @@ also where the 8× larger model keeps its lead.
 - **The models fail on different questions.** Picking whichever of ours and the thinking 32B is right
   would reach 63.4%, the motivation for the small/large router in Phase 4.
 
+### What RL fixed, and what it didn't
+
+Every question of each full-dev run, by outcome (`python -m eval.report breakdown <runs>`; wrong
+answers are classified by running the submitted and the reference query again):
+
+| Outcome (share of all 1,533 questions) | 4B untrained | **4B + GRPO** | 32B, thinking off | 32B, thinking on |
+|---|---|---|---|---|
+| correct | 31.4% | **46.9%** | 47.2% | 54.3% |
+| ran out of turns (10) | 18.2% | 10.0% | 1.7% | 0.6% |
+| answered in text, never submitted | 2.4% | 2.5% | 0.6% | 3.8% |
+| right answer plus extra columns | 7.9% | 2.7% | 10.2% | 5.2% |
+| different columns | 11.7% | 6.3% | 12.2% | 6.7% |
+| wrong number of rows (filter / join / LIMIT) | 10.4% | 11.9% | 9.4% | 10.3% |
+| right shape, wrong values (logic, misused hint) | 17.9% | 19.8% | 18.7% | 19.1% |
+
+- **RL fixed the agent behaviour.** Running out of turns, extra columns and wrong columns fell from
+  37.8% to 19.0% of all questions: the model learned to finish, to return only what was asked, and
+  it now returns extra columns less often than the 32B.
+- **RL did not fix SQL reasoning.** Wrong rows and wrong values stay at ~30% for every model, the
+  thinking 32B included: these are mistakes in the question's logic (a filter, a join, a misread
+  hint), and neither more parameters nor longer reasoning removes them.
+- **What is left for the 4B:** it still runs out of turns on 10% of questions (the 32B on <2%),
+  the clearest target for further training.
+
 ### How training got there: grpo-v1 collapsed, grpo-v3 is stable
 
 ![grpo-v3 training curves and dev accuracy per checkpoint](docs/training-grpo-v3.svg)
 
-**grpo-v1** (constant lr, fixed KL penalty) improved dev accuracy from 29% to 43.5% by step 80, then
+**grpo-v1** (constant lr 2e-5, no KL penalty, original GRPO advantages) improved dev accuracy from 29% to 43.5% by step 80, then
 collapsed in a few steps: gradient-norm spikes at every step from 81, generated tokens per episode
 from ~240 to ~2,900, and reward to zero as the model produced gibberish
 ([chart](docs/training-grpo-v1.svg)).
