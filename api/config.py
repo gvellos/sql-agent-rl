@@ -1,7 +1,8 @@
 """Settings of the agent API, from environment variables (the same names work in Kubernetes).
 
-SQL_AGENT_DB_ROOTS  folders separated by ':'; each <root>/<db>/<db>.sqlite is one database
-                    (default: BIRD dev and the toy shop database)
+SQL_AGENT_SANDBOX_URL  run all SQL in the sandbox service (sandbox/app.py) at this URL
+SQL_AGENT_DB_ROOTS  otherwise: folders separated by ':'; each <root>/<db>/<db>.sqlite is one
+                    database, opened directly (default: BIRD dev and the toy shop database)
 SQL_AGENT_MODELS    JSON {"<name>": {"model": "<served name>", "base_url": "...", "think": false}}
                     (default: the trained grpo-v3 adapter and the base Qwen3-4B, both on one
                     vLLM server at OPENAI_BASE_URL, as `scripts/hpc.sh serve` with LORA starts it)
@@ -17,6 +18,13 @@ import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
+
+from sql_agent.executor import (
+    Databases,
+    LocalDatabases,
+    SandboxDatabases,
+    find_databases,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DB_ROOTS = [ROOT / "data/bird/dev/dev_databases", ROOT / "data/toy/databases"]
@@ -43,17 +51,14 @@ def load_models() -> dict[str, ModelConfig]:
     return {name: ModelConfig(name=name, **cfg) for name, cfg in raw.items()}
 
 
-def find_databases() -> dict[str, Path]:
-    """db_id -> path. Only these files can be opened, so a request can never name an arbitrary path."""
+def load_databases() -> Databases:
+    """The sandbox service if SQL_AGENT_SANDBOX_URL is set (Kubernetes: the API has no database
+    files), else the SQLite files under SQL_AGENT_DB_ROOTS (local development)."""
+    if os.environ.get("SQL_AGENT_SANDBOX_URL"):
+        return SandboxDatabases(os.environ["SQL_AGENT_SANDBOX_URL"])
     roots = ([Path(p) for p in os.environ["SQL_AGENT_DB_ROOTS"].split(":") if p]
              if os.environ.get("SQL_AGENT_DB_ROOTS") else DEFAULT_DB_ROOTS)
-    dbs: dict[str, Path] = {}
-    for root in roots:
-        for d in sorted(root.glob("*/")) if root.is_dir() else []:
-            f = d / f"{d.name}.sqlite"
-            if f.is_file():
-                dbs.setdefault(d.name, f)
-    return dbs
+    return LocalDatabases(find_databases(roots))
 
 
 DEFAULT_EXAMPLE_FILES = [ROOT / "data/bird/dev/dev.json", ROOT / "data/toy/questions.json"]
@@ -70,7 +75,7 @@ class Example:
     sql: str
 
 
-def load_examples(databases: dict[str, Path]) -> dict[str, list[Example]]:
+def load_examples() -> dict[str, list[Example]]:
     """db_id -> a few example questions, spread over the difficulty levels."""
     files = ([Path(p) for p in os.environ["SQL_AGENT_EXAMPLES"].split(":") if p]
              if os.environ.get("SQL_AGENT_EXAMPLES") else DEFAULT_EXAMPLE_FILES)
@@ -79,8 +84,6 @@ def load_examples(databases: dict[str, Path]) -> dict[str, list[Example]]:
         if not f.is_file():
             continue
         for i, it in enumerate(json.loads(f.read_text())):
-            if it["db_id"] not in databases:
-                continue
             ex = Example(id=f"{it['db_id']}:{it.get('question_id', i)}", db_id=it["db_id"],
                          question=it["question"], evidence=it.get("evidence", "") or "",
                          difficulty=it.get("difficulty", "unknown"), sql=it.get("SQL") or it["sql"])

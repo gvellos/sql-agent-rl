@@ -31,12 +31,14 @@ from pydantic import BaseModel, Field
 
 from sql_agent.agent import Episode, run_episode
 from sql_agent.backends.base import Backend
-from sql_agent.env import SQLEnv, SQLError, connect_readonly, execute
-from sql_agent.reward import GoldError, execution_match
+from sql_agent.env import SQLEnv, SQLError
+from sql_agent.executor import Databases, Executor, LocalDatabases
+from sql_agent.reward import PRED_TIMEOUT_S, _normalise
 
 from . import config
 
 RESULT_ROWS = 200   # rows of the final answer sent to the UI
+REFERENCE_TIMEOUT_S = 60.0   # the reference query of an example (a few BIRD ones are slow)
 UI_DIR = Path(__file__).resolve().parents[1] / "ui"
 
 
@@ -54,56 +56,74 @@ def default_backend(cfg: config.ModelConfig) -> Backend:
 
 
 def create_app(models: dict[str, config.ModelConfig] | None = None,
-               databases: dict[str, Path] | None = None,
+               databases: Databases | dict[str, Path] | None = None,
                make_backend: Callable[[config.ModelConfig], Backend] = default_backend,
                examples: dict[str, list[config.Example]] | None = None,
                max_turns: int = config.MAX_TURNS) -> FastAPI:
     models = config.load_models() if models is None else models
-    databases = config.find_databases() if databases is None else databases
-    examples = config.load_examples(databases) if examples is None else examples
+    dbs: Databases = (config.load_databases() if databases is None else
+                      LocalDatabases(databases) if isinstance(databases, dict) else databases)
+    examples = config.load_examples() if examples is None else examples
     examples_by_id = {ex.id: ex for exs in examples.values() for ex in exs}
     backends: dict[str, Backend] = {}   # one client per model, reused across requests
 
     app = FastAPI(title="SQL Agent API")
 
-    def resolve(req: AskRequest) -> tuple[Backend, Path]:
+    def known(db_id: str) -> None:
+        if db_id not in dbs.ids():
+            raise HTTPException(404, f"Unknown database '{db_id}'. See /api/databases.")
+
+    def resolve(req: AskRequest) -> Backend:
         if req.model not in models:
             raise HTTPException(404, f"Unknown model '{req.model}'. See /api/models.")
-        if req.db_id not in databases:
-            raise HTTPException(404, f"Unknown database '{req.db_id}'. See /api/databases.")
+        known(req.db_id)
         if req.example_id is not None and examples_by_id.get(req.example_id, None) is None:
             raise HTTPException(404, f"Unknown example '{req.example_id}'.")
         if req.model not in backends:
             backends[req.model] = make_backend(models[req.model])
-        return backends[req.model], databases[req.db_id]
+        return backends[req.model]
 
-    def answer(ep: Episode, req: AskRequest, db_path: Path) -> dict[str, Any]:
+    def same_result(ex: Executor, pred: str | None, reference: str) -> bool | None:
+        """Execution match (sets of rows, as in the evaluation); None if it can't be decided."""
+        try:
+            gold = ex.query(reference, timeout_s=REFERENCE_TIMEOUT_S)
+        except SQLError:
+            return None   # the reference itself fails or is too slow: no verdict
+        if not pred:
+            return False
+        try:
+            got = ex.query(pred, timeout_s=PRED_TIMEOUT_S)
+        except SQLError:
+            return False
+        if len(gold.rows) < gold.row_count or len(got.rows) < got.row_count:
+            return None   # results larger than the sandbox returns: can't compare
+        return _normalise(got.rows) == _normalise(gold.rows)
+
+    def answer(ep: Episode, req: AskRequest) -> dict[str, Any]:
         """The episode plus the submitted query's result, run again in the read-only sandbox, and
         for an example question (unchanged, on its own database) whether it matches the reference."""
         out: dict[str, Any] = {k: v for k, v in ep.to_dict().items() if k != "trace"}
         out["result"], out["correct"], out["reference_sql"] = None, None, None
-        ex = examples_by_id.get(req.example_id or "")
-        if ex is not None and ex.db_id == req.db_id and ex.question == req.question.strip():
-            out["reference_sql"] = ex.sql
-            try:
-                out["correct"] = execution_match(ep.submitted_sql, ex.sql, db_path)
-            except GoldError:
-                pass
-        if ep.submitted_sql:
-            conn = connect_readonly(db_path)
-            try:
-                cols, rows = execute(conn, ep.submitted_sql, max_rows=RESULT_ROWS + 1)
-                out["result"] = {"columns": cols, "rows": [list(r) for r in rows[:RESULT_ROWS]],
-                                 "truncated": len(rows) > RESULT_ROWS}
-            except SQLError as e:
-                out["result"] = {"error": str(e)}
-            finally:
-                conn.close()
+        ex = dbs.executor(req.db_id)
+        try:
+            example = examples_by_id.get(req.example_id or "")
+            if example is not None and example.db_id == req.db_id and example.question == req.question.strip():
+                out["reference_sql"] = example.sql
+                out["correct"] = same_result(ex, ep.submitted_sql, example.sql)
+            if ep.submitted_sql:
+                try:
+                    r = ex.query(ep.submitted_sql, keep=RESULT_ROWS)
+                    out["result"] = {"columns": r.columns, "rows": [list(row) for row in r.rows],
+                                     "truncated": r.row_count > len(r.rows)}
+                except SQLError as e:
+                    out["result"] = {"error": str(e)}
+        finally:
+            ex.close()
         return out
 
-    def run(req: AskRequest, backend: Backend, db_path: Path,
+    def run(req: AskRequest, backend: Backend,
             on_event: Callable[[dict[str, Any]], None] | None = None) -> Episode:
-        env = SQLEnv(db_path)
+        env = SQLEnv(executor=dbs.executor(req.db_id))
         try:
             return run_episode(backend, env, req.question, req.evidence, max_turns=max_turns,
                                on_event=on_event)
@@ -112,7 +132,7 @@ def create_app(models: dict[str, config.ModelConfig] | None = None,
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:
-        return {"status": "ok", "models": len(models), "databases": len(databases)}
+        return {"status": "ok", "models": len(models)}
 
     @app.get("/api/models")
     def list_models() -> list[dict[str, str]]:
@@ -121,56 +141,46 @@ def create_app(models: dict[str, config.ModelConfig] | None = None,
     @app.get("/api/databases")
     def list_databases() -> list[dict[str, Any]]:
         out = []
-        for db_id, path in databases.items():
-            conn = connect_readonly(path)
+        for db_id in dbs.ids():
+            ex = dbs.executor(db_id)
             try:
-                _, rows = execute(conn, "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
+                out.append({"id": db_id, "tables": ex.tables()})
             finally:
-                conn.close()
-            out.append({"id": db_id, "tables": [r[0] for r in rows if not r[0].startswith("sqlite_")]})
+                ex.close()
         return out
 
     @app.get("/api/databases/{db_id}/schema")
     def schema(db_id: str) -> dict[str, Any]:
-        if db_id not in databases:
-            raise HTTPException(404, f"Unknown database '{db_id}'.")
-        conn = connect_readonly(databases[db_id])
+        known(db_id)
+        ex = dbs.executor(db_id)
         try:
-            _, names = execute(conn, "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
-            tables = []
-            for (name,) in names:
-                if name.startswith("sqlite_"):
-                    continue
-                quoted = '"' + name.replace('"', '""') + '"'
-                cols = conn.execute(f"PRAGMA table_info({quoted})").fetchall()
-                tables.append({"name": name, "columns": [
-                    {"name": c[1], "type": c[2], "primary_key": bool(c[5])} for c in cols]})
+            tables = [{"name": t, "columns": [c.__dict__ for c in ex.table_info(t).columns]}
+                      for t in ex.tables()]
         finally:
-            conn.close()
+            ex.close()
         return {"id": db_id, "tables": tables}
 
     @app.get("/api/databases/{db_id}/examples")
     def list_examples(db_id: str) -> list[dict[str, str]]:
-        if db_id not in databases:
-            raise HTTPException(404, f"Unknown database '{db_id}'.")
+        known(db_id)
         return [{"id": ex.id, "question": ex.question, "evidence": ex.evidence,
                  "difficulty": ex.difficulty} for ex in examples.get(db_id, [])]
 
     @app.post("/api/ask")
     def ask(req: AskRequest) -> dict[str, Any]:
-        backend, db_path = resolve(req)
-        ep = run(req, backend, db_path)
-        return {**answer(ep, req, db_path), "trace": ep.trace}
+        backend = resolve(req)
+        ep = run(req, backend)
+        return {**answer(ep, req), "trace": ep.trace}
 
     @app.post("/api/ask/stream")
     def ask_stream(req: AskRequest) -> StreamingResponse:
-        backend, db_path = resolve(req)   # bad requests fail with 404 before the stream starts
+        backend = resolve(req)   # bad requests fail with 404 before the stream starts
         events: queue.Queue[tuple[str, Any]] = queue.Queue()
 
         def worker() -> None:
             try:
-                ep = run(req, backend, db_path, on_event=lambda e: events.put(("step", e)))
-                events.put(("done", answer(ep, req, db_path)))
+                ep = run(req, backend, on_event=lambda e: events.put(("step", e)))
+                events.put(("done", answer(ep, req)))
             except Exception as e:  # noqa: BLE001 - reported to the client as an event
                 events.put(("error", {"text": f"{type(e).__name__}: {e}"}))
 

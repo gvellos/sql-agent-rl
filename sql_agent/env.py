@@ -6,15 +6,35 @@ is scored under identical conditions.
 
 from __future__ import annotations
 
-import sqlite3
-import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .db import (
+    QUERY_TIMEOUT_S,
+    QueryResult,
+    SQLError,
+    connect_readonly,
+    execute,
+    run_query,
+)
+from .executor import Executor, LocalExecutor
+
+__all__ = [
+    "QUERY_TIMEOUT_S",
+    "TOOLS",
+    "QueryResult",
+    "SQLEnv",
+    "SQLError",
+    "ToolResult",
+    "connect_readonly",
+    "execute",
+    "format_table",
+    "run_query",
+]
+
 MAX_ROWS_SHOWN = 20          # rows returned to the model per query
 MAX_CELL_CHARS = 80          # truncate long text cells
-QUERY_TIMEOUT_S = 5.0        # abort runaway queries
 
 # Provider-neutral tool specs (JSON Schema). Backends convert these to their own format.
 TOOLS: list[dict[str, Any]] = [
@@ -59,57 +79,19 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 
-class SQLError(Exception):
-    """A query the environment refused or that failed; shown to the model as a tool error."""
+def format_table(cols: list[str], rows: list[tuple], max_rows: int = MAX_ROWS_SHOWN,
+                 total: int | None = None) -> str:
+    """total: rows the query returned (rows may hold only the first ones); default len(rows)."""
+    total = len(rows) if total is None else total
 
-
-def connect_readonly(db_path: str | Path) -> sqlite3.Connection:
-    """Open SQLite read-only, so no tool call can modify the database."""
-    uri = f"file:{Path(db_path).resolve()}?mode=ro"
-    conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
-    conn.text_factory = lambda b: b.decode(errors="replace")
-    return conn
-
-
-def execute(conn: sqlite3.Connection, query: str, timeout_s: float = QUERY_TIMEOUT_S,
-            max_rows: int | None = None) -> tuple[list[str], list[tuple]]:
-    """Execute a single read-only query with a timeout. Returns (column names, rows).
-
-    max_rows: fetch at most this many rows (None = all; the reward needs the full result)."""
-    q = query.strip().rstrip(";").strip()
-    if not q:
-        raise SQLError("Empty query.")
-    if ";" in q:
-        raise SQLError("Only one statement per query is allowed.")
-    if q.split(None, 1)[0].upper() not in {"SELECT", "WITH"}:
-        raise SQLError("Only SELECT / WITH queries are allowed.")
-
-    deadline = time.monotonic() + timeout_s
-    conn.set_progress_handler(lambda: int(time.monotonic() > deadline), 10_000)
-    try:
-        cur = conn.execute(q)
-        rows = cur.fetchall() if max_rows is None else cur.fetchmany(max_rows)
-        cols = [d[0] for d in cur.description or []]
-    except sqlite3.OperationalError as e:
-        if "interrupted" in str(e):
-            raise SQLError(f"Query timed out after {timeout_s:.0f}s.") from e
-        raise SQLError(str(e)) from e
-    except sqlite3.Error as e:
-        raise SQLError(str(e)) from e
-    finally:
-        conn.set_progress_handler(None, 0)
-    return cols, rows
-
-
-def format_table(cols: list[str], rows: list[tuple], max_rows: int = MAX_ROWS_SHOWN) -> str:
     def cell(v: Any) -> str:
         s = "NULL" if v is None else str(v)
         return s if len(s) <= MAX_CELL_CHARS else s[: MAX_CELL_CHARS - 3] + "..."
 
     lines = [" | ".join(cols)] + [" | ".join(cell(v) for v in r) for r in rows[:max_rows]]
-    if len(rows) > max_rows:
-        lines.append(f"... ({len(rows)} rows total, showing first {max_rows})")
-    elif not rows:
+    if total > max_rows:
+        lines.append(f"... ({total} rows total, showing first {max_rows})")
+    elif not total:
         lines.append("(0 rows)")
     return "\n".join(lines)
 
@@ -123,40 +105,39 @@ class ToolResult:
 
 @dataclass
 class SQLEnv:
-    """One episode's environment: a database plus a record of what the agent submitted."""
+    """One episode's environment: a database plus a record of what the agent submitted.
 
-    db_path: str | Path
+    The queries run on `executor` if given (e.g. the sandbox service), else on the file db_path."""
+
+    db_path: str | Path | None = None
     submitted_sql: str | None = None
     last_ok_sql: str | None = None   # last run_sql that executed without error (diagnostics)
     tool_calls: int = 0
-    _conn: sqlite3.Connection | None = field(default=None, repr=False)
+    executor: Executor | None = field(default=None, repr=False)
 
-    @property
-    def conn(self) -> sqlite3.Connection:
-        if self._conn is None:
-            self._conn = connect_readonly(self.db_path)
-        return self._conn
+    def __post_init__(self) -> None:
+        if self.executor is None:
+            if self.db_path is None:
+                raise ValueError("SQLEnv needs a db_path or an executor")
+            self.executor = LocalExecutor(self.db_path)
 
     def close(self) -> None:
-        if self._conn is not None:
-            self._conn.close()
-            self._conn = None
+        self.executor.close()
 
     def call(self, name: str, args: dict[str, Any]) -> ToolResult:
         self.tool_calls += 1
         try:
             if name == "list_tables":
-                _, rows = execute(self.conn, "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
-                return ToolResult("\n".join(r[0] for r in rows if not r[0].startswith("sqlite_")))
+                return ToolResult("\n".join(self.executor.tables()))
             if name == "describe_table":
                 return ToolResult(self._describe(str(args.get("table", ""))))
             if name == "run_sql":
-                cols, rows = execute(self.conn, str(args.get("query", "")))
+                r = self.executor.query(str(args.get("query", "")), keep=MAX_ROWS_SHOWN)
                 self.last_ok_sql = str(args.get("query", ""))
-                return ToolResult(format_table(cols, rows))
+                return ToolResult(format_table(r.columns, r.rows, total=r.row_count))
             if name == "submit_answer":
                 query = str(args.get("query", ""))
-                execute(self.conn, query)  # must at least run
+                self.executor.query(query, keep=0)  # must run to the end without an error
                 self.submitted_sql = query
                 return ToolResult("Answer submitted.", done=True)
             return ToolResult(f"Unknown tool '{name}'.", is_error=True)
@@ -164,19 +145,14 @@ class SQLEnv:
             return ToolResult(f"Error: {e}", is_error=True)
 
     def _describe(self, table: str) -> str:
-        _, names = execute(self.conn, "SELECT name FROM sqlite_master WHERE type='table'")
-        if table not in {n[0] for n in names}:
-            raise SQLError(f"No table named '{table}'. Use list_tables.")
-        quoted = '"' + table.replace('"', '""') + '"'
-        cols = self.conn.execute(f"PRAGMA table_info({quoted})").fetchall()
-        fks = self.conn.execute(f"PRAGMA foreign_key_list({quoted})").fetchall()
-        fk_map = {fk[3]: f"{fk[2]}.{fk[4]}" for fk in fks}
+        info = self.executor.table_info(table)
         lines = [f"Table {table}:"]
-        for _, name, ctype, _, _, pk in cols:
-            extra = " PRIMARY KEY" if pk else ""
-            if name in fk_map:
-                extra += f" -> {fk_map[name]}"
-            lines.append(f"  {name} {ctype}{extra}")
-        ecols, erows = execute(self.conn, f"SELECT * FROM {quoted} LIMIT 3")
-        lines += ["Example rows:", format_table(ecols, erows)]
+        for c in info.columns:
+            extra = " PRIMARY KEY" if c.primary_key else ""
+            if c.name in info.foreign_keys:
+                extra += f" -> {info.foreign_keys[c.name]}"
+            lines.append(f"  {c.name} {c.type}{extra}")
+        quoted = '"' + table.replace('"', '""') + '"'
+        ex = self.executor.query(f"SELECT * FROM {quoted} LIMIT 3")
+        lines += ["Example rows:", format_table(ex.columns, ex.rows)]
         return "\n".join(lines)

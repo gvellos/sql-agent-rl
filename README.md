@@ -214,6 +214,19 @@ Open http://localhost:8080 for the chat UI (`ui/`, plain HTML/JS, no build step)
 a database, try an example question or type your own, and watch each step of the agent; example
 questions are also checked against their reference SQL.
 
+With the SQL sandbox as a separate service (as in the Kubernetes deployment), the API holds no
+database files and sends every query to the sandbox; the agent's tools return exactly the same
+text either way (tested):
+
+```bash
+make sandbox                                                  # :8090, the databases
+SQL_AGENT_SANDBOX_URL=http://localhost:8090 make api          # :8080, no database access of its own
+```
+
+The sandbox only accepts one `SELECT`/`WITH` statement, opens the files read-only, lets the query
+perform read operations only (SQLite authorizer: no `PRAGMA` functions, no extensions), and limits
+time per query, SQLite memory, rows returned, SQL length and concurrent queries.
+
 To use the trained model, serve it on DTU HPC and tunnel it to `localhost:8000`:
 
 ```bash
@@ -237,12 +250,13 @@ Each eval run writes `runs/eval/<run>/traces.jsonl` (full agent traces) and `sum
 
 | Path | Purpose |
 |---|---|
-| `sql_agent/env.py` | read-only SQLite sandbox + tool definitions |
+| `sql_agent/env.py` | the agent's tools; their SQL runs on an executor (`sql_agent/executor.py`): a local file, or the sandbox service |
 | `sql_agent/reward.py` | execution-match reward + shaped RL reward |
 | `sql_agent/agent.py` | provider-agnostic multi-turn agent loop |
 | `sql_agent/backends/` | Claude (Anthropic SDK) and OpenAI-compatible (vLLM / Ollama) backends |
 | `eval/run_eval.py` | benchmark runner: accuracy, turns, tokens, failure modes |
 | `ui/` | chat UI served by the API: model and database pickers, live step timeline, final SQL and result table |
+| `sandbox/` | SQL sandbox service: the only component with the databases; runs the model's SQL read-only, with time, memory, row and concurrency limits |
 | `api/` | agent API (FastAPI): models, databases, `/api/ask` and `/api/ask/stream` (each agent step as a Server-Sent Event) |
 | `training/` | GRPO: token-level rollouts with the same agent loop, group advantages, LoRA trainer |
 | `deploy/k8s/` | Kubernetes manifests (Phase 3) |
