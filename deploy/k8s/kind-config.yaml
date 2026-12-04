@@ -1,0 +1,15 @@
+# Local cluster (one node, inside Colima): bash scripts/k8s.sh up
+# __DATA_DIR__ is replaced with the repo's absolute data/ path by scripts/k8s.sh.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: sql-agent
+nodes:
+  - role: control-plane
+    extraMounts:
+      - hostPath: __DATA_DIR__
+        containerPath: /data
+        readOnly: true
+    extraPortMappings:
+      - containerPort: 30080   # agent-api NodePort -> http://localhost:8080 on the Mac
+        hostPort: 8080
+        listenAddress: 127.0.0.1

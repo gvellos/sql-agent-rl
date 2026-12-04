@@ -1,0 +1,76 @@
+# Agent API + chat UI: runs the agent loop, calls the model, sends all SQL to the sandbox.
+# It has no database files.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-api
+data:
+  SQL_AGENT_SANDBOX_URL: http://sandbox:8090
+  SQL_AGENT_MAX_TURNS: "10"
+  # The models the API offers, all behind the `model` Service (model.yaml).
+  SQL_AGENT_MODELS: |
+    {"grpo-v3": {"model": "grpo-v3", "base_url": "http://model:8000/v1",
+                 "description": "Qwen3-4B + GRPO (step 110): 46.9% on BIRD dev"},
+     "qwen3-4b": {"model": "qwen3-4b", "base_url": "http://model:8000/v1",
+                  "description": "Qwen3-4B, untrained: 31.4% on BIRD dev"}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-api
+  labels: {app: agent-api}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: agent-api}
+  template:
+    metadata:
+      labels: {app: agent-api}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: api
+          image: sql-agent-api:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8080}]
+          envFrom: [{configMapRef: {name: agent-api}}]
+          env:
+            - {name: SQL_AGENT_EXAMPLES, value: /data/questions/bird-dev.json:/data/questions/toy.json}
+          resources:
+            requests: {cpu: 100m, memory: 192Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          readinessProbe:
+            httpGet: {path: /api/health, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /api/health, port: http}
+            periodSeconds: 20
+            failureThreshold: 3
+          volumeMounts:
+            # only the example questions and their reference SQL, not the databases
+            - {name: data, mountPath: /data/questions/bird-dev.json, subPath: bird/dev/dev.json, readOnly: true}
+            - {name: data, mountPath: /data/questions/toy.json, subPath: toy/questions.json, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: data   # data.yaml
+          persistentVolumeClaim: {claimName: data, readOnly: true}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent-api
+spec:
+  type: NodePort
+  selector: {app: agent-api}
+  ports: [{name: http, port: 8080, targetPort: http, nodePort: 30080}]

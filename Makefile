@@ -1,4 +1,4 @@
-.PHONY: setup toy bird test lint eval-local eval-claude eval-hpc report train-report api sandbox
+.PHONY: setup toy bird test lint eval-local eval-claude eval-hpc report train-report api sandbox k8s-up k8s-check k8s-down
 
 report:         ## compare all evaluation runs (see eval/report.py for more views)
 	python -m eval.report
@@ -41,3 +41,12 @@ api:            ## agent API + UI on :8080 (models: SQL_AGENT_MODELS; SQL_AGENT_
 
 sandbox:        ## SQL sandbox service on :8090 (then: SQL_AGENT_SANDBOX_URL=http://localhost:8090 make api)
 	uvicorn sandbox.app:app --port 8090
+
+k8s-up:         ## local Kubernetes (kind in Colima): build, load and deploy the API + sandbox on :8080
+	bash scripts/k8s.sh up
+
+k8s-check:      ## security checks on the running cluster (network policy, read-only, non-root)
+	bash scripts/k8s.sh check
+
+k8s-down:       ## delete the local cluster
+	bash scripts/k8s.sh down

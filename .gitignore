@@ -29,3 +29,6 @@ training/hpc/logs/
 
 # Secrets
 .env
+
+# kind config with the local data path (scripts/k8s.sh)
+.kind-config.yaml

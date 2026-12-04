@@ -1,0 +1,53 @@
+# Nothing talks to anything unless allowed below.
+#   agent-api -> sandbox:8090, model, DNS     (and anyone -> agent-api:8080)
+#   sandbox   -> nothing                      (only agent-api -> sandbox:8090)
+# So SQL the model writes runs in a pod that cannot reach the network, and only the API can send it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sandbox
+spec:
+  podSelector:
+    matchLabels: {app: sandbox}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: agent-api}
+      ports: [{port: 8090}]
+  egress: []
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agent-api
+spec:
+  podSelector:
+    matchLabels: {app: agent-api}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{port: 8080}]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: {app: sandbox}
+      ports: [{port: 8090}]
+    - to:   # the model: in the cluster (gpu/vllm.yaml) or on the Mac (model.yaml)
+        - podSelector:
+            matchLabels: {app: vllm}
+        - ipBlock: {cidr: 192.168.5.2/32}
+      ports: [{port: 8000}, {port: 11434}]
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]

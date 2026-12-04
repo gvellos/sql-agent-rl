@@ -1,0 +1,103 @@
+# The model server on a cluster with NVIDIA GPUs (not used on the laptop, which has none; there
+# model.yaml points at vLLM on DTU HPC instead). Same flags as scripts/hpc/serve_vllm.lsf, and the
+# same Service name and port, so the agent API does not change.
+#
+#   kubectl -n sql-agent delete service model; kubectl -n sql-agent delete endpointslice model-host
+#   kubectl apply -n sql-agent -f deploy/k8s/gpu/vllm.yaml
+#
+# The trained LoRA adapter (~130 MB) is expected on the `adapters` volume at /adapters/grpo-v3;
+# the base model weights are downloaded once into the `hf-cache` volume.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hf-cache
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 30Gi}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: adapters
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 2Gi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm
+  labels: {app: vllm}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}   # one GPU: stop the old pod before starting the new one
+  selector:
+    matchLabels: {app: vllm}
+  template:
+    metadata:
+      labels: {app: vllm}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: vllm
+          image: vllm/vllm-openai:v0.10.1
+          args:
+            - --model=Qwen/Qwen3-4B
+            - --served-model-name=qwen3-4b
+            - --host=0.0.0.0
+            - --port=8000
+            - --max-model-len=16384
+            - --gpu-memory-utilization=0.90
+            - --enable-auto-tool-choice
+            - --tool-call-parser=hermes
+            - --reasoning-parser=qwen3
+            - --enable-lora
+            - --max-lora-rank=64
+            - --max-loras=2
+            - --lora-modules
+            - grpo-v3=/adapters/grpo-v3
+          env:
+            - {name: HF_HOME, value: /cache/huggingface}
+          ports: [{name: http, containerPort: 8000}]
+          resources:
+            requests: {cpu: "4", memory: 16Gi, nvidia.com/gpu: 1}
+            limits: {memory: 24Gi, nvidia.com/gpu: 1}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          startupProbe:   # loading weights and compiling takes minutes
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 30
+          volumeMounts:
+            - {name: hf-cache, mountPath: /cache}
+            - {name: adapters, mountPath: /adapters, readOnly: true}
+            - {name: shm, mountPath: /dev/shm}
+      volumes:
+        - name: hf-cache
+          persistentVolumeClaim: {claimName: hf-cache}
+        - name: adapters
+          persistentVolumeClaim: {claimName: adapters}
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: 2Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: model
+spec:
+  selector: {app: vllm}
+  ports: [{name: vllm, port: 8000, targetPort: http}]

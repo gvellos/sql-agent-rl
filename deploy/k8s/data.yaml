@@ -1,0 +1,25 @@
+# The BIRD databases and question files, read-only.
+# On kind, the node sees the repo's data/ folder at /data (kind-config.yaml). On a real cluster,
+# replace the hostPath with network storage (NFS, a cloud disk) holding the same files.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: sql-agent-data
+spec:
+  capacity: {storage: 2Gi}
+  accessModes: [ReadOnlyMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  hostPath: {path: /data, type: Directory}
+  claimRef: {namespace: sql-agent, name: data}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: ""
+  volumeName: sql-agent-data
+  resources:
+    requests: {storage: 2Gi}

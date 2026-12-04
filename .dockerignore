@@ -1,0 +1,8 @@
+# Only code goes into the images; data is mounted at run time.
+*
+!sql_agent/
+!api/
+!sandbox/
+!ui/
+!deploy/docker/requirements-serve.txt
+**/__pycache__

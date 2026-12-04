@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sql-agent
+  labels:
+    # reject pods that run as root, mount host namespaces, add capabilities, ...
+    pod-security.kubernetes.io/enforce: restricted

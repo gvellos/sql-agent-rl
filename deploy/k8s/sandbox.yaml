@@ -1,0 +1,60 @@
+# SQL sandbox: holds the databases (read-only) and runs every query the model writes.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sandbox
+  labels: {app: sandbox}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: sandbox}
+  template:
+    metadata:
+      labels: {app: sandbox}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: sandbox
+          image: sql-agent-sandbox:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8090}]
+          env:
+            - {name: SANDBOX_DB_ROOTS, value: /data/databases/bird:/data/databases/toy}
+            - {name: SANDBOX_MAX_CONCURRENT, value: "4"}
+            - {name: SANDBOX_HEAP_MB, value: "256"}
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 20
+            failureThreshold: 3
+          volumeMounts:
+            - {name: data, mountPath: /data/databases/bird, subPath: bird/dev/dev_databases, readOnly: true}
+            - {name: data, mountPath: /data/databases/toy, subPath: toy/databases, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: data   # data.yaml
+          persistentVolumeClaim: {claimName: data, readOnly: true}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sandbox
+spec:
+  selector: {app: sandbox}
+  ports: [{name: http, port: 8090, targetPort: http}]

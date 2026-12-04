@@ -1,0 +1,11 @@
+# kubectl apply -k deploy/k8s   (or: bash scripts/k8s.sh up)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: sql-agent
+resources:
+  - namespace.yaml
+  - data.yaml
+  - sandbox.yaml
+  - agent-api.yaml
+  - model.yaml
+  - network-policy.yaml

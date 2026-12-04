@@ -1,0 +1,30 @@
+# The model server, seen from inside the cluster as http://model:8000.
+#
+# On the laptop (kind) there is no GPU: the model runs with vLLM on DTU HPC and this Service points
+# at the SSH tunnel on the Mac (`bash scripts/hpc.sh tunnel`, Mac port 8000). Port 11434 reaches
+# Ollama on the Mac, for testing without the HPC. 192.168.5.2 is how the Colima VM, and the kind
+# node inside it, reach the Mac's own localhost.
+#
+# On a cluster with GPUs, delete this file from kustomization.yaml and apply gpu/vllm.yaml instead:
+# it runs vLLM in the cluster under the same Service name, so nothing else changes.
+apiVersion: v1
+kind: Service
+metadata:
+  name: model
+spec:
+  ports:
+    - {name: vllm, port: 8000, targetPort: 8000}
+    - {name: ollama, port: 11434, targetPort: 11434}
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: model-host
+  labels:
+    kubernetes.io/service-name: model
+addressType: IPv4
+ports:
+  - {name: vllm, port: 8000, protocol: TCP}
+  - {name: ollama, port: 11434, protocol: TCP}
+endpoints:
+  - addresses: ["192.168.5.2"]

@@ -219,7 +219,7 @@ Llama can sometimes write the right query but never follows the agent protocol. 
 - [x] **Phase 1a**: read-only SQL environment, tools, execution-match reward, agent loop, eval harness
 - [x] **Phase 1b** (W1–2): BIRD dev baselines on the same 200 questions: Qwen3-4B 44.0%, Qwen3-32B 54.0%
 - [x] **Phase 2** (W3–6): GRPO training on DTU HPC (own GRPO loop: vLLM rollouts + LoRA on one GPU): stable run 31.4% → 46.9% on full dev, ties Qwen3-32B (thinking off); ablations: KL alone does not stabilise, reward shaping not needed
-- [ ] **Phase 3** (W7–8): Kubernetes: model serving, agent API, sandboxed SQL executors, chat UI
+- [x] **Phase 3** (W7–8): agent API with streaming, chat UI, SQL sandbox service; Kubernetes (local kind cluster: network policies, restricted pods, read-only data; model on DTU HPC, GPU manifest for in-cluster vLLM)
 - [ ] **Phase 4** (W9–10): eval jobs + MLflow registry with promotion gate, small/large model router, Grafana
 - [ ] **Phase 5** (W11): safety: prompt-injection tests (malicious text in DB rows), guardrails
 - [ ] **Phase 6** (W12): write-up, demo video
@@ -277,6 +277,38 @@ bash scripts/hpc.sh race && bash scripts/hpc.sh tunnel
 make api
 ```
 
+### Kubernetes (local, free: kind in Colima)
+
+```
+ Mac :8080 ──► agent-api ×2 ──────────► sandbox ×2 ──► BIRD databases (read-only volume)
+               (no database files)  │    (no network access at all)
+                                    └──► model:8000 ──► vLLM on DTU HPC (SSH tunnel)
+                                                        or gpu/vllm.yaml on a GPU cluster
+```
+
+```bash
+brew install colima docker docker-buildx kind kubectl
+bash scripts/k8s.sh up       # VM + cluster, build and load both images, deploy: http://localhost:8080
+bash scripts/k8s.sh check    # the security checks below
+bash scripts/k8s.sh down     # delete the cluster (STOP_VM=1 also stops the VM)
+```
+
+[`deploy/k8s/`](deploy/k8s): two Deployments with probes and CPU/memory limits, a ConfigMap with
+the models, a read-only volume with the data, and the model as a Service, which points at the
+HPC tunnel on the laptop (no GPU) and at an in-cluster vLLM ([`gpu/vllm.yaml`](deploy/k8s/gpu/vllm.yaml))
+on a GPU cluster, without changing anything else. The images ([`deploy/docker/Dockerfile`](deploy/docker/Dockerfile))
+hold only code, with every dependency pinned.
+
+The model's SQL is contained by several layers, each checked by `scripts/k8s.sh check` on the
+running cluster:
+
+| Layer | Check on the cluster |
+|---|---|
+| network policy: deny all, then only agent-api → sandbox:8090 and → model | the sandbox reaches nothing (not the model, not the internet); other pods cannot reach the sandbox; the API cannot reach the internet |
+| Pod Security `restricted` on the namespace | pods run as uid 10001, no privilege escalation, all capabilities dropped |
+| read-only root filesystem, data volume mounted read-only | writing to the databases or the image fails |
+| sandbox service: one SELECT/WITH, SQLite authorizer, time/memory/row limits | `DELETE FROM superhero` → "Only SELECT / WITH queries are allowed." |
+
 ### Looking at results
 
 ```bash
@@ -301,7 +333,7 @@ Each eval run writes `runs/eval/<run>/traces.jsonl` (full agent traces) and `sum
 | `sandbox/` | SQL sandbox service: the only component with the databases; runs the model's SQL read-only, with time, memory, row and concurrency limits |
 | `api/` | agent API (FastAPI): models, databases, `/api/ask` and `/api/ask/stream` (each agent step as a Server-Sent Event) |
 | `training/` | GRPO: token-level rollouts with the same agent loop, group advantages, LoRA trainer |
-| `deploy/k8s/` | Kubernetes manifests (Phase 3) |
+| `deploy/k8s/`, `deploy/docker/` | Kubernetes manifests and the two container images (`scripts/k8s.sh` runs them locally) |
 | `data/toy/` | small deterministic test database |
 
 ## Data
