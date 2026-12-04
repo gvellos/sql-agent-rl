@@ -96,6 +96,26 @@ def test_examples_and_reference_check(toy_db):
     assert c.post("/api/ask", json={**req, "example_id": "shop:999"}).status_code == 404
 
 
+def test_model_server_down_is_no_verdict(toy_db):
+    """A connection error is not a wrong answer: the example is not marked as failed."""
+    from api.config import Example
+
+    class Down:   # every model call fails, as when the vLLM server is not running
+        def new_session(self, *a, **kw):
+            return self
+
+        def step(self):
+            raise ConnectionError("Connection error.")
+
+    ex = Example(id="shop:1", db_id="shop", question="How many Danish customers?", evidence="",
+                 difficulty="simple", sql=GOLD)
+    app = create_app(models={"fake": ModelConfig(name="fake", model="fake")}, databases={"shop": toy_db},
+                     examples={"shop": [ex]}, make_backend=lambda cfg: Down())
+    body = TestClient(app).post("/api/ask", json={"question": ex.question, "db_id": "shop",
+                                                  "model": "fake", "example_id": "shop:1"}).json()
+    assert body["stop"] == "error" and body["correct"] is None and body["reference_sql"] == GOLD
+
+
 def test_ui_is_served(toy_db):
     page = client(toy_db, []).get("/")
     assert page.status_code == 200 and "SQL Agent" in page.text

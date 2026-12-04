@@ -109,7 +109,9 @@ def create_app(models: dict[str, config.ModelConfig] | None = None,
             example = examples_by_id.get(req.example_id or "")
             if example is not None and example.db_id == req.db_id and example.question == req.question.strip():
                 out["reference_sql"] = example.sql
-                out["correct"] = same_result(ex, ep.submitted_sql, example.sql)
+                # an error (model server down, ...) is not the model's answer: no verdict
+                if ep.stop != "error":
+                    out["correct"] = same_result(ex, ep.submitted_sql, example.sql)
             if ep.submitted_sql:
                 try:
                     r = ex.query(ep.submitted_sql, keep=RESULT_ROWS)
