@@ -133,6 +133,48 @@ checkpoint by 10 points (32 questions fixed, 12 broken, p = 0.004).
 Step 110 was picked as the best of 17 trained checkpoints on these 200 questions, so its 53.5% is optimistic;
 the full-dev 46.9% above is the number to quote.
 
+### Ablations: which parts of grpo-v3 matter
+
+Two more runs, each changing one thing, evaluated on the same 200 dev questions (thinking off):
+
+| Run | What changed | Outcome |
+|---|---|---|
+| grpo-v1 | constant lr 2e-5, no KL, original GRPO advantages | collapsed after step 80 |
+| **grpo-v1-kl** | grpo-v1 + adaptive KL penalty + rollback | rollbacks at steps 45, 75, 79, 80; stopped at 80 as unstable |
+| grpo-v3 | all the guards above, shaped reward | stable for 171 steps |
+| **grpo-v3-binary** | grpo-v3 with a plain correct / wrong reward | stable for 200 steps, no rollbacks |
+
+| Dev accuracy, 200 questions | step 10 | 20 | 30 | 40 | 50 | 60 | 70 | 90 | 110 | 130 | 170 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| grpo-v1 | 38.5% | 39.5% | 37.0% | 41.0% | 37.0% | 40.5% | 43.0% | | | | |
+| grpo-v1-kl | 44.5% | 44.0% | 45.5% | 41.5% | 45.0% | 36.5% | 37.5% | | | | |
+| grpo-v3 | 39.0% | 44.5% | 48.0% | 45.5% | 49.5% | 46.5% | 51.0% | 49.0% | 53.5% | 52.0% | 51.0% |
+| grpo-v3-binary | 37.5% | 41.0% | 45.0% | 46.0% | 47.0% | 47.5% | 50.5% | 51.0% | 56.0% | 54.5% | 52.0% |
+
+**A KL penalty alone does not stabilise training.** grpo-v1-kl learns fastest at first (44.5% at
+step 10), but with the constant, higher lr it still degrades: the rollback alarm fired four times,
+policy entropy fell from 0.10 to 0.02 and episodes shrank from ~500 to ~200 tokens, and dev accuracy
+dropped to 37% by step 70. The lr schedule and the other grpo-v3 changes are what made the long run
+possible.
+
+**Reward shaping is not needed.** grpo-v3's reward is `correct + 0.1 × submitted − 0.01 × turns`;
+grpo-v3-binary drops both extra terms. The bonus helps early (at step 10 the binary run submits
+only 78% of the time, against 86%), but the binary run catches up by step 70. On the full dev set:
+
+| Full BIRD dev (1,533 questions, thinking off) | Execution accuracy | Simple / Moderate / Challenging | Submit rate | Turns |
+|---|---|---|---|---|
+| grpo-v3, step 110 (shaped reward) | 46.9% ± 2.5 | 55.1% / 36.0% / 29.0% | 88% | 6.0 |
+| **grpo-v3-binary, step 110** | **47.9% ± 2.5** | 55.6% / 36.6% / 34.7% | 89% | 6.1 |
+| grpo-v3-binary, step 130 | 47.1% | 55.6% / 36.0% / 28.5% | 88% | 6.1 |
+
+- **Same accuracy.** Binary step 110 fixes 130 of grpo-v3's questions and breaks 114 (p = 0.34);
+  against the untrained 4B it fixes 330 and breaks 78 (p ≈ 10⁻³⁷), and it ties the 32B with thinking
+  off (205 vs 194, p = 0.62).
+- **The per-turn penalty did not make the agent shorter**: both runs average ~6 turns.
+- **Conclusion:** the simple execution reward is enough; the gains come from the optimisation
+  guards, not from shaping the reward. grpo-v3 stays the released checkpoint, since the two are
+  statistically equal.
+
 ### Untrained baselines: BIRD dev (fixed random sample of 200 questions, seed 42)
 
 | Model | Execution accuracy | Simple / Moderate / Challenging | Submit rate | Turns | Tokens / question |
@@ -176,7 +218,7 @@ Llama can sometimes write the right query but never follows the agent protocol. 
 
 - [x] **Phase 1a**: read-only SQL environment, tools, execution-match reward, agent loop, eval harness
 - [x] **Phase 1b** (W1–2): BIRD dev baselines on the same 200 questions: Qwen3-4B 44.0%, Qwen3-32B 54.0%
-- [ ] **Phase 2** (W3–6): GRPO training on DTU HPC (own GRPO loop: vLLM rollouts + LoRA on one GPU) ✅ pipeline, ✅ stable run: 31.4% → 46.9% on full dev; ✅ ties Qwen3-32B (thinking off) on full dev; 🚧 reward ablation
+- [x] **Phase 2** (W3–6): GRPO training on DTU HPC (own GRPO loop: vLLM rollouts + LoRA on one GPU): stable run 31.4% → 46.9% on full dev, ties Qwen3-32B (thinking off); ablations: KL alone does not stabilise, reward shaping not needed
 - [ ] **Phase 3** (W7–8): Kubernetes: model serving, agent API, sandboxed SQL executors, chat UI
 - [ ] **Phase 4** (W9–10): eval jobs + MLflow registry with promotion gate, small/large model router, Grafana
 - [ ] **Phase 5** (W11): safety: prompt-injection tests (malicious text in DB rows), guardrails
