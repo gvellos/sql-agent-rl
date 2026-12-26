@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -29,11 +30,24 @@ class QueryResult:
     row_count: int      # rows the query returned in total
 
 
+LITERALS = re.compile(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"|`[^`]*`|\[[^\]]*\]|--[^\n]*|/\*.*?\*/", re.DOTALL)
+
+
+def without_literals(query: str) -> str:
+    """The query with text values, quoted names and comments blanked, to look at its structure."""
+    return LITERALS.sub(" ", query)
+
+
+def reads_a_table(query: str) -> bool:
+    """False for an answer typed in by hand, such as SELECT 83.0 / 150."""
+    return re.search(r"\bfrom\b", without_literals(query), re.IGNORECASE) is not None
+
+
 def _check(query: str) -> str:
     q = query.strip().rstrip(";").strip()
     if not q:
         raise SQLError("Empty query.")
-    if ";" in q:
+    if ";" in without_literals(q):
         raise SQLError("Only one statement per query is allowed.")
     if q.split(None, 1)[0].upper() not in {"SELECT", "WITH"}:
         raise SQLError("Only SELECT / WITH queries are allowed.")

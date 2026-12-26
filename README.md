@@ -1,8 +1,15 @@
 # SQL Agent RL
 
-Training a **small open LLM with reinforcement learning (GRPO)** to be a multi-step text-to-SQL agent, aiming to match a frontier model at a fraction of the cost, and serving it on **Kubernetes** with eval-gated deployment.
+A **small open LLM trained with reinforcement learning (GRPO)** to answer questions about a database:
+it explores the tables, tests its queries and submits SQL. With an app to ask questions about your
+own CSV, Excel or SQLite files, and a **Kubernetes** deployment.
 
-> Status: **Phase 2: GRPO lifts Qwen3-4B from 31.4% to 46.9% on the full BIRD dev set, tying an untrained Qwen3-32B (47.1%) in the same mode** (thinking off, 11 databases never seen in training) 🚧
+> **Result:** GRPO on one GPU lifts Qwen3-4B from 31.4% to 46.9% on the full BIRD dev set (11 databases
+> never seen in training), level with an untrained Qwen3-32B (47.2%) in the same mode, thinking off.
+> On the 1,333 questions that played no part in choosing the checkpoint: 31.2% → 45.9%.
+>
+> **In practice:** a single answer is wrong about half the time on this benchmark. The app therefore
+> always shows the SQL, and can ask several times and [show how far the attempts agree](#when-to-trust-it).
 
 ## How it works
 
@@ -37,6 +44,8 @@ The **same environment, tools and turn limit** are used for baselines, evaluatio
 | grpo-v3, step 170 (last) | 46.3% | 54.8% / 33.6% / 32.4% | | | |
 
 - **+15.5 points.** Paired with the untrained model, step 110 fixes 314 questions and breaks 77 (sign test p ≈ 10⁻³⁴).
+- **About one point of that is selection.** Step 110 was chosen on 200 of these questions. On the other
+  1,333 it scores 45.9%, against 31.2% untrained (+14.7) and 47.1% for the 32B (p = 0.42).
 - **Generalises to unseen databases.** BIRD dev uses 11 databases, none of them in the ~70 training
   databases, and all 11 improve (below). The model learns how to explore a schema and test queries,
   not one schema.
@@ -67,15 +76,15 @@ also where the 8× larger model keeps its lead.
 | Model | Execution accuracy | Simple / Moderate / Challenging | Submit rate | Turns | Generated tokens / question |
 |---|---|---|---|---|---|
 | **Qwen3-4B + GRPO, thinking off** | **46.9% ± 2.5** | 55.1% / 36.0% / 29.0% | 88% | 6.0 | 639 |
-| Qwen3-32B-AWQ, untrained, thinking off | 47.1% ± 2.5 | 52.6% / 40.3% / 33.8% | 98% | 5.4 | 208 |
-| Qwen3-32B-AWQ, untrained, thinking on | 54.2% ± 2.5 | 61.9% / 45.7% / 32.4% | 96% | 4.2 | 2,730 |
+| Qwen3-32B-AWQ, untrained, thinking off | 47.2% ± 2.5 | 52.6% / 40.3% / 33.8% | 98% | 5.4 | 208 |
+| Qwen3-32B-AWQ, untrained, thinking on | 54.3% ± 2.5 | 61.9% / 45.7% / 32.4% | 96% | 4.2 | 2,730 |
 
 - **In the same fast mode, the trained 4B ties the 32B**: 198 questions only ours solves, 202 only the
   32B solves (p = 0.88). Before training the 4B was 15.7 points behind.
-- **With long reasoning, the 32B leads by 7.3 points** (p ≈ 10⁻⁸), at 4.3× the generated tokens of our
+- **With long reasoning, the 32B leads by 7.4 points** (p ≈ 10⁻⁸), at 4.3× the generated tokens of our
   model and with an 8× larger model computing each token.
 - **The models fail on different questions.** Picking whichever of ours and the thinking 32B is right
-  would reach 63.4%, the motivation for the small/large router in Phase 4.
+  would reach 63.4%, so sending hard questions to a larger model could pay off.
 
 ### What RL fixed, and what it didn't
 
@@ -97,7 +106,8 @@ answers are classified by running the submitted and the reference query again):
   it now returns extra columns less often than the 32B.
 - **RL did not fix SQL reasoning.** Wrong rows and wrong values stay at ~30% for every model, the
   thinking 32B included: these are mistakes in the question's logic (a filter, a join, a misread
-  hint), and neither more parameters nor longer reasoning removes them.
+  hint), and neither more parameters nor longer reasoning removes them
+  (some are also errors in BIRD's own reference answers, see below).
 - **What is left for the 4B:** it still runs out of turns on 10% of questions (the 32B on <2%),
   the clearest target for further training.
 
@@ -135,7 +145,8 @@ the full-dev 46.9% above is the number to quote.
 
 ### Ablations: which parts of grpo-v3 matter
 
-Two more runs, each changing one thing, evaluated on the same 200 dev questions (thinking off):
+Two more runs, evaluated on the same 200 dev questions (thinking off). There is one run per setting, so
+these show what happened in each run, not how often it would happen again:
 
 | Run | What changed | Outcome |
 |---|---|---|
@@ -151,13 +162,13 @@ Two more runs, each changing one thing, evaluated on the same 200 dev questions 
 | grpo-v3 | 39.0% | 44.5% | 48.0% | 45.5% | 49.5% | 46.5% | 51.0% | 49.0% | 53.5% | 52.0% | 51.0% |
 | grpo-v3-binary | 37.5% | 41.0% | 45.0% | 46.0% | 47.0% | 47.5% | 50.5% | 51.0% | 56.0% | 54.5% | 52.0% |
 
-**A KL penalty alone does not stabilise training.** grpo-v1-kl learns fastest at first (44.5% at
+**A KL penalty and rollback did not keep grpo-v1 stable.** grpo-v1-kl learns fastest at first (44.5% at
 step 10), but with the constant, higher lr it still degrades: the rollback alarm fired four times,
 policy entropy fell from 0.10 to 0.02 and episodes shrank from ~500 to ~200 tokens, and dev accuracy
-dropped to 37% by step 70. The lr schedule and the other grpo-v3 changes are what made the long run
-possible.
+dropped to 37% by step 70. grpo-v3, with the lower lr, its schedule and the other changes, ran to the
+end; which of those changes matters most is not tested.
 
-**Reward shaping is not needed.** grpo-v3's reward is `correct + 0.1 × submitted − 0.01 × turns`;
+**The plain reward did as well as the shaped one.** grpo-v3's reward is `correct + 0.1 × submitted − 0.01 × turns`;
 grpo-v3-binary drops both extra terms. The bonus helps early (at step 10 the binary run submits
 only 78% of the time, against 86%), but the binary run catches up by step 70. On the full dev set:
 
@@ -167,13 +178,63 @@ only 78% of the time, against 86%), but the binary run catches up by step 70. On
 | **grpo-v3-binary, step 110** | **47.9% ± 2.5** | 55.6% / 36.6% / 34.7% | 89% | 6.1 |
 | grpo-v3-binary, step 130 | 47.1% | 55.6% / 36.0% / 28.5% | 88% | 6.1 |
 
-- **Same accuracy.** Binary step 110 fixes 130 of grpo-v3's questions and breaks 114 (p = 0.34);
+- **No measurable difference.** Binary step 110 fixes 130 of grpo-v3's questions and breaks 114 (p = 0.34);
   against the untrained 4B it fixes 330 and breaks 78 (p ≈ 10⁻³⁷), and it ties the 32B with thinking
   off (205 vs 194, p = 0.62).
 - **The per-turn penalty did not make the agent shorter**: both runs average ~6 turns.
-- **Conclusion:** the simple execution reward is enough; the gains come from the optimisation
-  guards, not from shaping the reward. grpo-v3 stays the released checkpoint, since the two are
-  statistically equal.
+- **Conclusion:** no sign that the two extra reward terms are needed. The difference is +1.0 point, and
+  with one run each a real difference of a few points either way can't be ruled out. grpo-v3 stays
+  the released checkpoint.
+
+### When to trust it
+
+Ask several times, run every submitted query, and keep the result most attempts agree on
+([`sql_agent/vote.py`](sql_agent/vote.py)). How many agree says a lot about whether the answer is right.
+Five trained checkpoints voting on the full dev set (`python -m eval.vote_runs`):
+
+| Checkpoints that agree | Share of questions | Answer is right |
+|---|---|---|
+| 5 of 5 | 40% | **76%** |
+| 4 of 5 | 17% | 56% |
+| 3 of 5 | 18% | 40% |
+| 2 of 5 | 14% | 25% |
+| 1 of 5 | 8% | 17% |
+| no answer | 2% | 0% |
+
+- **Voting helps:** 52.4%, against 47.9% for the best single checkpoint (51.9% against 47.0% without the
+  200 selection questions). With three checkpoints: 50.8%, and 73% right when all three agree.
+- **Not yet measured:** these voters are five *different checkpoints*. The app asks *one* model several
+  times, whose attempts may repeat the same mistake, so its agreement may mean less. `--attempts`
+  in `eval/run_eval.py` measures exactly that and is next on the roadmap.
+- **Even full agreement is wrong about one time in four.** Read the SQL before relying on a number.
+
+### Compared with published work
+
+The closest published system is [TRUST-SQL](https://arxiv.org/abs/2603.16448): also Qwen3-4B, and also no
+schema in the prompt, only tools to look it up. BIRD dev, one attempt per question:
+
+| | Untrained | RL only | Supervised training, then RL |
+|---|---|---|---|
+| TRUST-SQL-4B | 29.3% | 59.9% | **64.9%** |
+| This project | 31.4% | 46.9% | not tried |
+
+Both start from about the same place, and **this project is well behind: 13 points with RL only, 18 against
+their full method.** Their RL stage used 8 GPUs for 60 hours (here: one GPU, ~12.5 hours), after a
+supervised stage on 16 GPUs, and answers with up to 15 turns instead of 10. The authors also warn
+that their RL-only model mostly reads the whole schema in its first turn. That suggests the cheapest
+thing to try here: show the model the schema from the start.
+
+### Known weaknesses of these numbers
+
+- **Typed-in answers.** The reward only compares results, so a query like `SELECT 83.0 / 150`, with numbers
+  the model read earlier, can count as correct. Training made this more common: 2 answers before, 24 after
+  (grpo-v3 step 110), 9 of them scored as correct (0.6 points). The app sends such an answer back once and
+  marks it if it stays; the evaluation now counts them.
+- **BIRD has errors.** [One audit](https://arxiv.org/abs/2601.08778) found mistakes in 52.8% of BIRD Mini-Dev. The
+  authors of BIRD have published a [revised dev set](https://huggingface.co/datasets/birdsql/bird_sql_dev_20251106);
+  these results use the original one.
+- **Your data is not BIRD.** BIRD questions come with a hint that explains codes and formulas. In the app,
+  that is what the notes are for.
 
 ### Untrained baselines: BIRD dev (fixed random sample of 200 questions, seed 42)
 
@@ -216,13 +277,26 @@ Llama can sometimes write the right query but never follows the agent protocol. 
 
 ## Roadmap
 
-- [x] **Phase 1a**: read-only SQL environment, tools, execution-match reward, agent loop, eval harness
-- [x] **Phase 1b** (W1–2): BIRD dev baselines on the same 200 questions: Qwen3-4B 44.0%, Qwen3-32B 54.0%
-- [x] **Phase 2** (W3–6): GRPO training on DTU HPC (own GRPO loop: vLLM rollouts + LoRA on one GPU): stable run 31.4% → 46.9% on full dev, ties Qwen3-32B (thinking off); ablations: KL alone does not stabilise, reward shaping not needed
-- [x] **Phase 3** (W7–8): agent API with streaming, chat UI, SQL sandbox service; Kubernetes (local kind cluster: network policies, restricted pods, read-only data; model on DTU HPC, GPU manifest for in-cluster vLLM)
-- [ ] **Phase 4** (W9–10): eval jobs + MLflow registry with promotion gate, small/large model router, Grafana
-- [ ] **Phase 5** (W11): safety: prompt-injection tests (malicious text in DB rows), guardrails
-- [ ] **Phase 6** (W12): write-up, demo video
+Done:
+
+- [x] **Agent and evaluation**: read-only SQL environment, tools, execution-match reward, agent loop, baselines
+- [x] **GRPO training** on DTU HPC with an own training loop (vLLM rollouts + LoRA on one GPU), ablations
+- [x] **Serving**: agent API with streaming, chat UI, SQL sandbox service, local Kubernetes cluster
+- [x] **Your own data**: CSV / Excel / SQLite import, notes for the model, several attempts with a vote, editable SQL
+
+Next, in this order:
+
+- [ ] **1. Run it without the HPC**: merge the adapter, convert to GGUF and quantise, so the model runs on a
+  laptop; measure what quantising costs on the 200 questions
+- [ ] **2. Cheap gains, no training** (options are ready, `EXTRA=` in `scripts/hpc.sh eval`): schema from the
+  start (`--preload`), column descriptions (`--describe`), 15 turns, voting with one model
+  (`--attempts 5`). Also for the untrained 4B: without that, it's unknown how much of the RL gain is
+  just learning to look up the schema
+- [ ] **3. A fairer test**: the revised BIRD dev set, and a small set of questions on own files
+- [ ] **4. Train again**, with what step 2 shows: a reward that rejects typed-in answers, supervised training
+  on the model's own correct episodes first, then GRPO; checkpoint chosen on questions outside dev
+- [ ] **5. Daily use**: saved questions, follow-up questions, simple charts
+- [ ] **6. Safety and write-up**: prompt-injection tests (malicious text in database rows), demo video
 
 ## Quickstart
 
@@ -241,6 +315,24 @@ python -m eval.run_eval --backend claude --model claude-opus-5-5 --data bird --l
 # any OpenAI-compatible server, e.g. vLLM serving your trained checkpoint
 OPENAI_BASE_URL=http://localhost:8000/v1 python -m eval.run_eval --backend openai --model <name> --data bird
 ```
+
+### Ask questions about your own files
+
+```bash
+make api            # then open http://localhost:8080
+```
+
+1. **Add a file**: drop a CSV, Excel or SQLite file on the page. It is copied into a database in
+   `data/workspace/` (not in git). Dates, decimal commas (`1.249,50`) and codes with leading zeros are
+   handled; anything ambiguous, like `03/04/2025` or `1,234`, stays as text, and the page says so.
+2. **Write notes** on what names and codes mean ("amount is in DKK; status 3 = cancelled"). The model
+   gets them with every question.
+3. **Ask**, with 1, 3 or 5 attempts. The page shows the result, how many attempts agree, and the SQL, which
+   you can correct and run again. Results download as CSV.
+
+Queries are read-only. Your files stay on your machine, but the model sees your question, notes, table
+and column names and the rows it looks up, so **with the model on the HPC, those go there**. This needs
+a running model: see "To use the trained model" below.
 
 ### Agent API
 
@@ -272,6 +364,7 @@ time per query, SQLite memory, rows returned, SQL length and concurrent queries.
 To use the trained model, serve it on DTU HPC and tunnel it to `localhost:8000`:
 
 ```bash
+bash scripts/hpc.sh login
 LORA=grpo-v3/adapters/step_110 WALLTIME=08:00 bash scripts/hpc.sh serve   # grpo-v3 + base Qwen3-4B
 bash scripts/hpc.sh race && bash scripts/hpc.sh tunnel
 make api
@@ -325,10 +418,13 @@ Each eval run writes `runs/eval/<run>/traces.jsonl` (full agent traces) and `sum
 | Path | Purpose |
 |---|---|
 | `sql_agent/env.py` | the agent's tools; their SQL runs on an executor (`sql_agent/executor.py`): a local file, or the sandbox service |
+| `sql_agent/importer.py`, `sql_agent/workspace.py` | your own files: CSV / Excel / SQLite to a database, and the notes for the model |
+| `sql_agent/vote.py` | several attempts, and the vote on their results |
 | `sql_agent/reward.py` | execution-match reward + shaped RL reward |
 | `sql_agent/agent.py` | provider-agnostic multi-turn agent loop |
 | `sql_agent/backends/` | Claude (Anthropic SDK) and OpenAI-compatible (vLLM / Ollama) backends |
 | `eval/run_eval.py` | benchmark runner: accuracy, turns, tokens, failure modes |
+| `eval/vote_runs.py` | what voting would give, computed from finished runs |
 | `ui/` | chat UI served by the API: model and database pickers, live step timeline, final SQL and result table |
 | `sandbox/` | SQL sandbox service: the only component with the databases; runs the model's SQL read-only, with time, memory, row and concurrency limits |
 | `api/` | agent API (FastAPI): models, databases, `/api/ask` and `/api/ask/stream` (each agent step as a Server-Sent Event) |

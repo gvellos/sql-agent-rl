@@ -23,12 +23,16 @@ async function getJSON(url) {
 
 // ---------- pickers, schema, examples ----------
 async function init() {
+  const health = await getJSON("api/health");
   [state.models, state.databases] = await Promise.all([getJSON("api/models"), getJSON("api/databases")]);
+  $("own-data").hidden = !health.workspace;
   const remembered = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
   for (const m of state.models) $("model").append(el("option", { value: m.name, text: m.name }));
-  for (const d of state.databases) $("database").append(el("option", { value: d.id, text: d.id }));
-  const m = remembered("model"), d = remembered("database");
+  fillDatabases();
+  const m = remembered("model"), d = remembered("database"), n = remembered("attempts");
+  if (n && [...$("attempts").options].some((o) => o.value === n)) $("attempts").value = n;
+  $("attempts").addEventListener("change", () => remember("attempts", $("attempts").value));
   if (m && state.models.some((x) => x.name === m)) $("model").value = m;
   if (d && state.databases.some((x) => x.id === d)) $("database").value = d;
 
@@ -36,6 +40,14 @@ async function init() {
   $("database").addEventListener("change", onDatabase);
   onModel();
   await onDatabase();
+}
+
+function fillDatabases() {
+  const group = (label, own) => {
+    const dbs = state.databases.filter((d) => Boolean(d.own) === own);
+    return dbs.length ? el("optgroup", { label }, ...dbs.map((d) => el("option", { value: d.id, text: d.id }))) : "";
+  };
+  $("database").replaceChildren(group("Your data", true), group("Examples", false));
 }
 
 function remember(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } }
@@ -50,11 +62,16 @@ async function onDatabase() {
   const db = $("database").value;
   remember("database", db);
   clearExample();
+  if (!db) return;
   const [schema, examples] = await Promise.all([
     getJSON(`api/databases/${encodeURIComponent(db)}/schema`),
     getJSON(`api/databases/${encodeURIComponent(db)}/examples`),
   ]);
-  $("table-count").textContent = `· ${schema.tables.length} tables`;
+  if ($("database").value !== db) return;   // another one was picked meanwhile
+  $("own-tools").hidden = !state.databases.find((d) => d.id === db)?.own;
+  $("notes").value = schema.notes || "";
+  $("notes-state").textContent = "";
+  $("table-count").textContent = `· ${schema.tables.length} table${schema.tables.length === 1 ? "" : "s"}`;
   $("schema").replaceChildren(...schema.tables.map((t) => el("details", {},
     el("summary", { text: t.name }),
     el("ul", {}, ...t.columns.map((c) =>
@@ -62,7 +79,7 @@ async function onDatabase() {
 
   const list = $("examples");
   list.replaceChildren();
-  if (!examples.length) list.append(el("li", { class: "muted", text: "No examples for this database." }));
+  list.closest("section").hidden = !examples.length;
   for (const ex of examples) {
     const b = el("button", { type: "button" }, ex.question, el("span", { class: "level", text: ex.difficulty }));
     b.addEventListener("click", () => {
@@ -79,12 +96,88 @@ async function onDatabase() {
 
 function clearExample() { state.exampleId = null; state.exampleText = null; }
 
+// ---------- your own data ----------
+$("add-data").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", () => { addFiles([...$("file").files]); $("file").value = ""; });
+for (const kind of ["dragover", "dragleave", "drop"]) {
+  $("add-data").addEventListener(kind, (e) => {
+    e.preventDefault();
+    $("add-data").classList.toggle("over", kind === "dragover");
+    if (kind === "drop") addFiles([...e.dataTransfer.files]);
+  });
+}
+
+async function addFiles(files) {
+  if (!files.length) return;
+  const isDatabase = (f) => /\.(sqlite3?|db)$/i.test(f.name);
+  const current = state.databases.find((d) => d.id === $("database").value);
+  const log = $("import-log");
+  log.replaceChildren();
+  let target = null;
+  for (const f of files) {
+    const base = f.name.replace(/\.[^.]+$/, "").normalize("NFKD").toLowerCase()
+      .replace(/ø/g, "o").replace(/æ/g, "ae").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 50) || "my_data";
+    // Files added while one of your databases is open become more tables of it, so they can be joined.
+    let db = target || base;
+    if (!target && !isDatabase(f) && current?.own && confirm(`Add ${f.name} to "${current.id}"?\n\nCancel makes a new database.`)) db = current.id;
+    if (isDatabase(f)) db = base;
+    if (db !== current?.id && db !== target) {
+      for (let i = 2, b = db; state.databases.some((d) => d.id === db); i++) db = `${b}_${i}`;
+    }
+    const line = el("p", { text: `Reading ${f.name}…` });
+    log.append(line);
+    try {
+      const r = await fetch(`api/databases/${db}/files/${encodeURIComponent(f.name)}`, { method: "PUT", body: f });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.detail || `HTTP ${r.status}`);
+      line.replaceWith(...body.notes.map((n) => el("p", { text: n })));
+      if (!isDatabase(f)) target = db;
+      state.databases = await getJSON("api/databases");
+      fillDatabases();
+      $("database").value = db;
+    } catch (err) {
+      line.className = "failed";
+      line.textContent = err.message.includes(f.name) ? err.message : `${f.name}: ${err.message}`;
+    }
+  }
+  await onDatabase();
+}
+
+let notesTimer;
+$("notes").addEventListener("input", () => {
+  const db = $("database").value;
+  $("notes-state").textContent = "Saving…";
+  clearTimeout(notesTimer);
+  notesTimer = setTimeout(() => saveNotes(db), 500);
+});
+
+async function saveNotes(db) {
+  clearTimeout(notesTimer);
+  notesTimer = null;
+  const r = await fetch(`api/databases/${db}/notes`, {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: $("notes").value }),
+  }).catch(() => null);
+  $("notes-state").textContent = r?.ok ? "Saved" : "Not saved";
+}
+
+$("delete-db").addEventListener("click", async () => {
+  const db = $("database").value;
+  if (!confirm(`Delete "${db}" from this app? Your original files are not touched.`)) return;
+  await fetch(`api/databases/${db}`, { method: "DELETE" });
+  state.databases = await getJSON("api/databases");
+  fillDatabases();
+  $("import-log").replaceChildren();
+  await onDatabase();
+});
+
 // ---------- asking ----------
 $("ask").addEventListener("submit", async (e) => {
   e.preventDefault();
   const question = $("question").value.trim();
   if (!question) return;
-  const body = { question, db_id: $("database").value, model: $("model").value, evidence: $("evidence").value.trim() };
+  if (notesTimer) await saveNotes($("database").value);
+  const body = { question, db_id: $("database").value, model: $("model").value, evidence: $("evidence").value.trim(),
+    attempts: Number($("attempts").value) };
   // Only an unedited example can be checked against its reference answer.
   if (state.exampleId && state.exampleText === question) body.example_id = state.exampleId;
   $("submit").disabled = true;
@@ -142,15 +235,21 @@ function newRun(body) {
   const meta = el("span", { class: "run-meta", text: `${body.model} · ${body.db_id}` });
   const card = el("article", { class: "run" },
     el("div", { class: "run-head" }, el("div", { class: "run-q", text: body.question }), meta),
-    steps, working);
+    working, el("details", { class: "how", open: "" }, el("summary", { text: "How it got there" }), steps));
   $("runs").prepend(card);
-  let n = 0;
+  let n = 0, attempt = 1;
 
   const addStep = (dotClass, dotText, ...content) =>
     steps.append(el("li", { class: "step" }, el("span", { class: `dot ${dotClass}`, text: dotText }), el("div", {}, ...content)));
 
   return {
     step(e) {
+      if (body.attempts > 1 && (e.attempt !== attempt || !steps.childElementCount)) {
+        attempt = e.attempt;
+        n = 0;
+        working.textContent = `${body.model} is working · attempt ${attempt} of ${body.attempts}`;
+        steps.append(el("li", { class: "attempt", text: `Attempt ${attempt}` }));
+      }
       if (e.role === "assistant") {
         if (e.text && e.text.trim()) addStep("", "…", el("div", { class: "step-title", text: "Model" }), el("p", { class: "thought", text: e.text.trim() }));
         for (const c of e.tool_calls) {
@@ -169,7 +268,6 @@ function newRun(body) {
       } else if (e.role === "error") {
         addStep("err", "!", el("div", { class: "step-title", text: "Error" }), el("pre", { class: "err", text: e.text }));
       }
-      steps.lastElementChild?.scrollIntoView({ block: "nearest" });
     },
 
     done(a) {
@@ -184,32 +282,93 @@ function newRun(body) {
       if (a.correct === true) badges.append(el("span", { class: "badge good", text: "✓ Matches the reference answer" }));
       if (a.correct === false) badges.append(el("span", { class: "badge bad", text: "✗ Differs from the reference answer" }));
 
+      const trust = agreement(a);
+      if (trust) badges.append(el("span", { class: `badge ${trust[1]}`, text: trust[0] }));
+      if (a.typed_in) badges.append(el("span", { class: "badge warn", text: "Numbers typed in, not computed by the query" }));
+
       const box = el("section", { class: "answer" }, badges);
-      if (a.submitted_sql) box.append(el("h3", { text: "Final SQL" }), el("pre", { class: "sql", text: a.submitted_sql }));
-      if (a.result && a.result.error) box.append(el("pre", { class: "err", text: a.result.error }));
-      else if (a.result) box.append(el("h3", { text: resultTitle(a.result) }), resultTable(a.result));
+      // After an error or no answer, the last query that worked is a start for the user's own.
+      const sql = a.submitted_sql || a.last_ok_sql;
+      const result = el("div", { class: "result" });
+      if (a.result) showResult(result, a.result);
+      box.append(result);
+      if (sql) box.append(sqlEditor(body.db_id, sql, Boolean(a.submitted_sql), result));
       if (a.reference_sql) {
         box.append(el("details", { class: "reference" }, el("summary", { text: "Reference SQL" }), el("pre", { class: "sql", text: a.reference_sql })));
       }
-      card.append(box);
+      card.querySelector(".run-head").after(box);   // the answer first, the steps below it
+      if (a.stop === "submitted") card.querySelector(".how").open = false;
     },
 
     fail(msg) {
       working.remove();
-      card.append(el("section", { class: "answer" },
+      card.querySelector(".run-head").after(el("section", { class: "answer" },
         el("div", { class: "badges" }, el("span", { class: "badge bad", text: "Request failed" })),
         el("pre", { class: "err", text: msg })));
     },
   };
 }
 
+// Agreement between attempts: measured on the benchmark (README, "When to trust it").
+function agreement(a) {
+  if (!(a.attempts > 1)) return null;
+  if (a.agree === a.attempts) return [`All ${a.attempts} attempts agree`, "good"];
+  if (a.agree > a.attempts / 2) return [`${a.agree} of ${a.attempts} attempts agree: check the SQL`, "warn"];
+  return ["The attempts disagree: don't rely on this answer", "bad"];
+}
+
+function showResult(node, r) {
+  if (r.error) return node.replaceChildren(el("pre", { class: "err", text: r.error }));
+  node.replaceChildren(el("h3", { text: resultTitle(r) }), resultTable(r), r.rows.length ? downloadButton(r) : "");
+}
+
+function sqlEditor(db, sql, submitted, result) {
+  const text = el("textarea", { class: "sql", rows: String(Math.min(12, Math.max(2, sql.split("\n").length + Math.floor(sql.length / 110)))),
+    spellcheck: "false", "aria-label": "SQL" });
+  text.value = sql;
+  const run = el("button", { type: "button", class: "link", text: submitted ? "Run edited SQL" : "Run this SQL" });
+  run.hidden = submitted;
+  text.addEventListener("input", () => { run.hidden = false; });
+  run.addEventListener("click", async () => {
+    run.disabled = true;
+    try {
+      const r = await fetch(`api/databases/${encodeURIComponent(db)}/query`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sql: text.value }) });
+      showResult(result, r.ok ? await r.json() : { error: `HTTP ${r.status}` });
+      result.prepend(el("span", { class: "badge neutral", text: submitted ? "From your edited SQL" : "From a query the model did not submit" }));
+    } catch (err) {
+      showResult(result, { error: String(err.message || err) });
+    } finally {
+      run.disabled = false;
+    }
+  });
+  return el("div", { class: "result" }, el("h3", { text: submitted ? "SQL" : "Last query that worked (not submitted as the answer)" }), text, run);
+}
+
+function downloadButton(r) {
+  const b = el("button", { type: "button", class: "link", text: r.truncated ? `Download these ${r.rows.length} rows (CSV)` : "Download CSV" });
+  b.addEventListener("click", () => {
+    const cell = (v) => {
+      let s = v === null ? "" : String(v);
+      if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s;   // a spreadsheet must not run it as a formula
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const text = [r.columns, ...r.rows].map((row) => row.map(cell).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\ufeff" + text], { type: "text/csv" }));
+    el("a", { href: url, download: "result.csv" }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  return b;
+}
+
 function resultTitle(r) {
   const n = r.rows.length;
-  return `Result · ${n}${r.truncated ? "+" : ""} row${n === 1 ? "" : "s"}${r.truncated ? " (first " + n + " shown)" : ""}`;
+  return r.truncated ? `Result · ${r.row_count.toLocaleString()} rows, first ${n} shown` : `Result · ${n} row${n === 1 ? "" : "s"}`;
 }
 
 function resultTable(r) {
-  const head = el("tr", {}, ...r.columns.map((c) => el("th", { text: c })));
+  const numeric = (i) => r.rows.some((row) => typeof row[i] === "number");
+  const head = el("tr", {}, ...r.columns.map((c, i) => el("th", { class: numeric(i) ? "num" : "", text: c })));
   const rows = r.rows.map((row) => el("tr", {}, ...row.map((v) => {
     if (v === null) return el("td", { class: "null", text: "NULL" });
     return el("td", { class: typeof v === "number" ? "num" : "", text: String(v) });

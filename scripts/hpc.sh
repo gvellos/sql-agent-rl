@@ -21,6 +21,10 @@
 #   TRAIN_ARGS="--steps 200" bash scripts/hpc.sh train     # RUN=<name> resumes a run
 #   LORA=<run> DATA=bird SAMPLE=200 NO_THINK=1 bash scripts/hpc.sh eval   # score every checkpoint
 #   (STEPS="0 100 200" for some of them; then: python -m eval.report train <run>)
+#   EXTRA="--preload --describe" adds options of eval/run_eval.py (also --attempts 5, --max-turns 15)
+#
+# Keep a copy of a trained adapter on this laptop (default: grpo-v3, step 110):
+#   LORA=grpo-v3-binary/adapters/step_110 bash scripts/hpc.sh adapter
 #
 # Serve the trained model for the agent API (Phase 3), then race + tunnel as above:
 #   LORA=grpo-v3/adapters/step_110 WALLTIME=08:00 bash scripts/hpc.sh serve
@@ -31,7 +35,7 @@
 #
 # Settings (env vars): HPC_HOST, MODEL, SERVED_NAME, QUEUE, WALLTIME, PORT,
 #                      IQUEUE, IPORT, GPU_UTIL (interactive mode; no walltime: DTU rejects -W there),
-#                      QUEUES, DATA, SAMPLE, RESUME, NO_THINK, LORA, STEPS (eval), RUN, TRAIN_ARGS (train)
+#                      QUEUES, DATA, SAMPLE, RESUME, NO_THINK, EXTRA, LORA, STEPS (eval), RUN, TRAIN_ARGS (train)
 set -euo pipefail
 
 HPC_HOST="${HPC_HOST:-login.hpc.dtu.dk}"
@@ -159,7 +163,7 @@ case "${1:-}" in
     else
       TAG="$(date +%Y%m%d-%H%M%S)"; upload_code "$TAG"
     fi
-    EVAL_ARGS="--data $DATA${SAMPLE:+ --sample $SAMPLE}${LIMIT:+ --limit $LIMIT}${NO_THINK:+ --no-think}"
+    EVAL_ARGS="--data $DATA${SAMPLE:+ --sample $SAMPLE}${LIMIT:+ --limit $LIMIT}${NO_THINK:+ --no-think}${EXTRA:+ $EXTRA}"
     # LORA=<train run>: evaluate its saved checkpoints (every 10 steps; STEPS="50 200" for some),
     # all served by one vLLM and scored one after another. Step 0 = the untrained base model.
     # LORA=<train run>/<adapter dir>: one specific adapter.
@@ -251,6 +255,18 @@ case "${1:-}" in
         -e "ssh ${SSH_OPTS[*]} -o BatchMode=yes" "$HPC_HOST:$BASE/runs/train/" "$HERE/../runs/train/"
     fi
     echo "Done. See:  make report"
+    ;;
+
+  adapter)
+    # Copy one trained adapter from scratch to runs/train/ on this laptop: `fetch` leaves the weights
+    # out, and scratch is no place for the only copy.
+    need_login; remote_base
+    LORA="${LORA:-grpo-v3/adapters/step_110}"
+    remote "[ -f '$BASE/runs/train/$LORA/adapter_config.json' ]" \
+      || { echo "No adapter at $BASE/runs/train/$LORA" >&2; exit 1; }
+    mkdir -p "$HERE/../runs/train/$LORA"
+    rsync -a -e "ssh ${SSH_OPTS[*]} -o BatchMode=yes" "$HPC_HOST:$BASE/runs/train/$LORA/" "$HERE/../runs/train/$LORA/"
+    du -sh "$HERE/../runs/train/$LORA"
     ;;
 
   serve)
@@ -353,5 +369,5 @@ case "${1:-}" in
     ;;
 
   *)
-    sed -n '2,32p' "$0"; exit 1 ;;
+    sed -n '2,/^set -euo/{/^#/p;}' "$0"; exit 1 ;;
 esac

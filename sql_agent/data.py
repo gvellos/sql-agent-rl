@@ -6,6 +6,8 @@ Each item:    {question_id, db_id, question, evidence, SQL, difficulty}
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,3 +42,24 @@ def load_examples(questions_file: str | Path, db_root: str | Path, limit: int | 
             difficulty=it.get("difficulty", "unknown"),
         ))
     return examples
+
+
+def load_descriptions(db_path: str | Path, max_chars: int = 200) -> dict[str, dict[str, str]]:
+    """BIRD's column descriptions (database_description/<table>.csv next to the database):
+    {table: {column: "description; values"}}, names in lower case. Empty if there are none."""
+    out: dict[str, dict[str, str]] = {}
+    for f in sorted((Path(db_path).parent / "database_description").glob("*.csv")):
+        raw = f.read_bytes()
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = raw.decode("cp1252", errors="replace")
+        columns = {}
+        for row in csv.DictReader(io.StringIO(text, newline="")):
+            name = (row.get("original_column_name") or "").strip()
+            parts = [" ".join((row.get(k) or "").split()) for k in ("column_description", "value_description")]
+            meaning = "; ".join(p for p in parts if p)
+            if name and meaning and meaning.lower() != name.lower():
+                columns[name.lower()] = meaning[:max_chars]
+        out[f.stem.strip().lower()] = columns
+    return out

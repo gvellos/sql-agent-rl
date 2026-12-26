@@ -68,6 +68,13 @@ class OpenAICompatSession:
         for call, res in results:
             self.messages.append({"role": "tool", "tool_call_id": call.id, "content": res.content})
 
+    def add_past_calls(self, results: list[tuple[ToolCall, ToolResult]]) -> None:
+        """Tool calls the model did not make itself, shown to it as its own (run_episode's preload)."""
+        self.messages.append({"role": "assistant", "content": "", "tool_calls": [
+            {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": json.dumps(c.args)}}
+            for c, _ in results]})
+        self.add_tool_results(results)
+
     def add_user_text(self, text: str) -> None:
         self.messages.append({"role": "user", "content": text})
 

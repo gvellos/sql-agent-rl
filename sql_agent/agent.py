@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from .backends.base import Backend
+from .backends.base import Backend, ToolCall
 from .env import TOOLS, SQLEnv, ToolResult
 
 SYSTEM_PROMPT = """You are an expert data analyst who answers questions by writing SQLite queries.
@@ -51,8 +51,9 @@ class Episode:
 
 def run_episode(backend: Backend, env: SQLEnv, question: str, evidence: str = "",
                 max_turns: int = 10, max_nudges: int = 2,
-                on_event: Callable[[dict[str, Any]], None] | None = None) -> Episode:
-    """on_event: called with each trace entry as it happens (the API streams them to the UI)."""
+                on_event: Callable[[dict[str, Any]], None] | None = None, preload: bool = False) -> Episode:
+    """on_event: called with each trace entry as it happens (the API streams them to the UI).
+    preload: start as if the model had already listed and described every table, which costs no turns."""
     ep = Episode(question=question)
 
     def log(entry: dict[str, Any]) -> None:
@@ -62,6 +63,15 @@ def run_episode(backend: Backend, env: SQLEnv, question: str, evidence: str = ""
 
     session = backend.new_session(SYSTEM_PROMPT, build_user_prompt(question, evidence), TOOLS)
     nudges = 0
+    if preload:
+        tables = env.executor.tables()
+        for calls in ([ToolCall("pre_0", "list_tables", {})],
+                      [ToolCall(f"pre_{i}", "describe_table", {"table": t}) for i, t in enumerate(tables, 1)]):
+            results = [(c, env.call(c.name, c.args)) for c in calls]
+            session.add_past_calls(results)
+            for c, r in results:
+                log({"role": "tool", "name": c.name, "content": r.content, "is_error": r.is_error, "preloaded": True})
+        env.tool_calls = 0
 
     try:
         while ep.turns < max_turns:

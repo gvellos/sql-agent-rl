@@ -3,6 +3,9 @@
 SQL_AGENT_SANDBOX_URL  run all SQL in the sandbox service (sandbox/app.py) at this URL
 SQL_AGENT_DB_ROOTS  otherwise: folders separated by ':'; each <root>/<db>/<db>.sqlite is one
                     database, opened directly (default: BIRD dev and the toy shop database)
+SQL_AGENT_WORKSPACE where the user's own databases are kept (default data/workspace); only without
+                    a sandbox URL, i.e. when the app runs for one person on their own machine
+SQL_AGENT_ALLOWED_HOSTS  with a workspace: host names the app answers to (default: this machine)
 SQL_AGENT_MODELS    JSON {"<name>": {"model": "<served name>", "base_url": "...", "think": false}}
                     (default: the trained grpo-v3 adapter and the base Qwen3-4B, both on one
                     vLLM server at OPENAI_BASE_URL, as `scripts/hpc.sh serve` with LORA starts it)
@@ -19,15 +22,13 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from sql_agent.executor import (
-    Databases,
-    LocalDatabases,
-    SandboxDatabases,
-    find_databases,
-)
+from sql_agent.executor import Databases, SandboxDatabases, find_databases
+from sql_agent.workspace import WorkspaceDatabases
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DB_ROOTS = [ROOT / "data/bird/dev/dev_databases", ROOT / "data/toy/databases"]
+DEFAULT_WORKSPACE = ROOT / "data/workspace"
+ALLOWED_HOSTS = os.environ.get("SQL_AGENT_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 DEFAULT_BASE_URL = os.environ.get("OPENAI_BASE_URL", "http://localhost:8000/v1")
 
 
@@ -38,6 +39,7 @@ class ModelConfig:
     base_url: str = DEFAULT_BASE_URL
     think: bool | None = False
     description: str = ""
+    temperature: float = 0.0
 
 
 DEFAULT_MODELS = {
@@ -53,12 +55,12 @@ def load_models() -> dict[str, ModelConfig]:
 
 def load_databases() -> Databases:
     """The sandbox service if SQL_AGENT_SANDBOX_URL is set (Kubernetes: the API has no database
-    files), else the SQLite files under SQL_AGENT_DB_ROOTS (local development)."""
+    files), else the SQLite files under SQL_AGENT_DB_ROOTS plus the user's own (on their machine)."""
     if os.environ.get("SQL_AGENT_SANDBOX_URL"):
         return SandboxDatabases(os.environ["SQL_AGENT_SANDBOX_URL"])
     roots = ([Path(p) for p in os.environ["SQL_AGENT_DB_ROOTS"].split(":") if p]
              if os.environ.get("SQL_AGENT_DB_ROOTS") else DEFAULT_DB_ROOTS)
-    return LocalDatabases(find_databases(roots))
+    return WorkspaceDatabases(Path(os.environ.get("SQL_AGENT_WORKSPACE") or DEFAULT_WORKSPACE), find_databases(roots))
 
 
 DEFAULT_EXAMPLE_FILES = [ROOT / "data/bird/dev/dev.json", ROOT / "data/toy/questions.json"]

@@ -16,6 +16,7 @@ from .db import (
     SQLError,
     connect_readonly,
     execute,
+    reads_a_table,
     run_query,
 )
 from .executor import Executor, LocalExecutor
@@ -35,6 +36,9 @@ __all__ = [
 
 MAX_ROWS_SHOWN = 20          # rows returned to the model per query
 MAX_CELL_CHARS = 80          # truncate long text cells
+
+CONSTANT_ANSWER = ("Error: the final query must compute the answer from the tables, not from numbers you copied. "
+                   "Combine your queries into one query and submit that.")
 
 # Provider-neutral tool specs (JSON Schema). Backends convert these to their own format.
 TOOLS: list[dict[str, Any]] = [
@@ -114,6 +118,11 @@ class SQLEnv:
     last_ok_sql: str | None = None   # last run_sql that executed without error (diagnostics)
     tool_calls: int = 0
     executor: Executor | None = field(default=None, repr=False)
+    # Send back, once, an answer with the numbers typed in (SELECT 83.0 / 150) instead of a query.
+    # Off in the evaluation and in training so far, so results stay comparable.
+    reject_constants: bool = False
+    # {table: {column: meaning}} in lower case, shown by describe_table (data.load_descriptions)
+    descriptions: dict[str, dict[str, str]] = field(default_factory=dict, repr=False)
 
     def __post_init__(self) -> None:
         if self.executor is None:
@@ -137,6 +146,9 @@ class SQLEnv:
                 return ToolResult(format_table(r.columns, r.rows, total=r.row_count))
             if name == "submit_answer":
                 query = str(args.get("query", ""))
+                if self.reject_constants and not reads_a_table(query):
+                    self.reject_constants = False
+                    return ToolResult(CONSTANT_ANSWER, is_error=True)
                 self.executor.query(query, keep=0)  # must run to the end without an error
                 self.submitted_sql = query
                 return ToolResult("Answer submitted.", done=True)
@@ -146,11 +158,14 @@ class SQLEnv:
 
     def _describe(self, table: str) -> str:
         info = self.executor.table_info(table)
+        meaning = self.descriptions.get(table.lower(), {})
         lines = [f"Table {table}:"]
         for c in info.columns:
             extra = " PRIMARY KEY" if c.primary_key else ""
             if c.name in info.foreign_keys:
                 extra += f" -> {info.foreign_keys[c.name]}"
+            if c.name.lower() in meaning:
+                extra += f" -- {meaning[c.name.lower()]}"
             lines.append(f"  {c.name} {c.type}{extra}")
         quoted = '"' + table.replace('"', '""') + '"'
         ex = self.executor.query(f"SELECT * FROM {quoted} LIMIT 3")

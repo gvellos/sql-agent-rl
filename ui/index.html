@@ -27,6 +27,18 @@
 
   <div class="layout">
     <aside class="sidebar">
+      <section id="own-data" hidden>
+        <h2>Your data</h2>
+        <button id="add-data" type="button" class="drop">Add a CSV, Excel or SQLite file</button>
+        <input id="file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.sqlite,.sqlite3,.db" multiple hidden>
+        <div id="import-log" class="import-log" role="status"></div>
+        <div id="own-tools" hidden>
+          <label class="notes-label" for="notes">Notes for the model</label>
+          <textarea id="notes" rows="4" maxlength="2000" placeholder="What the names mean, e.g. 'amount is in DKK; status 3 = cancelled'"></textarea>
+          <div class="own-row"><span id="notes-state" class="muted"></span>
+            <button id="delete-db" type="button" class="link danger">Delete this database</button></div>
+        </div>
+      </section>
       <section>
         <h2>Try a question</h2>
         <ul id="examples" class="examples"></ul>
@@ -41,11 +53,18 @@
       <form id="ask" class="ask">
         <textarea id="question" rows="2" placeholder="e.g. How many customers live in Denmark?" required></textarea>
         <details class="hint">
-          <summary>Add a hint (optional)</summary>
+          <summary>Add a hint for this question (optional)</summary>
           <input id="evidence" placeholder="Domain knowledge the database doesn't spell out, e.g. 'rich = balance > 1000'">
         </details>
         <div class="ask-row">
           <span id="model-note" class="muted"></span>
+          <label class="attempts">
+            <select id="attempts" title="Several attempts vote on the result; how many agree tells you how far to trust it">
+              <option value="1">Quick: 1 attempt</option>
+              <option value="3">Checked: 3 attempts</option>
+              <option value="5">Checked: 5 attempts</option>
+            </select>
+          </label>
           <button id="submit" type="submit">Ask</button>
         </div>
       </form>

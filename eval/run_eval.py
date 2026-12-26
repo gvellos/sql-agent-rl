@@ -21,11 +21,12 @@ from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from sql_agent.agent import run_episode
 from sql_agent.backends import make_backend
-from sql_agent.data import Example, load_examples
+from sql_agent.data import Example, load_descriptions, load_examples
+from sql_agent.db import reads_a_table
 from sql_agent.env import SQLEnv
 from sql_agent.reward import GoldError, execution_match
+from sql_agent.vote import RETRY_TEMPERATURE, ask
 
 SAMPLE_SEED = 42
 # The model server could not be reached (e.g. the SSH tunnel dropped). Such questions say
@@ -45,11 +46,19 @@ def is_infra_error(r: dict) -> bool:
             and last[0].get("text", "").startswith(INFRA_ERRORS))
 
 
-def evaluate_one(backend, ex: Example, max_turns: int) -> dict:
-    env = SQLEnv(ex.db_path)
+def evaluate_one(backend, ex: Example, max_turns: int, retry=None, attempts: int = 1, preload: bool = False,
+                 describe: bool = False, strict: bool = False) -> dict:
+    descriptions = load_descriptions(ex.db_path) if describe else {}
+    envs: list[SQLEnv] = []
+
+    def make_env() -> SQLEnv:
+        envs.append(SQLEnv(ex.db_path, reject_constants=strict, descriptions=descriptions))
+        return envs[-1]
+
     try:
         t0 = time.monotonic()
-        ep = run_episode(backend, env, ex.question, ex.evidence, max_turns=max_turns)
+        ep, vote, episodes = ask(backend, retry, make_env, ex.question, ex.evidence, attempts,
+                                 max_turns=max_turns, preload=preload)
         try:
             correct = execution_match(ep.submitted_sql, ex.gold_sql, ex.db_path)
             # Diagnostic only: would the last working query have been right? Separates
@@ -61,9 +70,14 @@ def evaluate_one(backend, ex: Example, max_turns: int) -> dict:
             gold_error = str(e)
         return {"id": ex.id, "db_id": ex.db_id, "difficulty": ex.difficulty, "gold_sql": ex.gold_sql,
                 "correct": correct, "last_ok_correct": last_ok_correct, "gold_error": gold_error,
-                "seconds": round(time.monotonic() - t0, 2), **ep.to_dict()}
+                "seconds": round(time.monotonic() - t0, 2), **ep.to_dict(),
+                "typed_in": bool(ep.submitted_sql) and not reads_a_table(ep.submitted_sql),
+                **({"agree": vote.agree, "attempts": vote.attempts, "all_sql": [e.submitted_sql for e in episodes],
+                    "input_tokens": sum(e.input_tokens for e in episodes),
+                    "output_tokens": sum(e.output_tokens for e in episodes)} if attempts > 1 else {})}
     finally:
-        env.close()
+        for env in envs:
+            env.close()
 
 
 def summarise(all_results: list[dict]) -> dict:
@@ -73,6 +87,10 @@ def summarise(all_results: list[dict]) -> dict:
     by_diff: dict[str, list[bool]] = defaultdict(list)
     for r in results:
         by_diff[r["difficulty"]].append(r["correct"])
+    by_agree: dict[int, list[bool]] = defaultdict(list)
+    for r in results:
+        if "agree" in r:
+            by_agree[r["agree"]].append(r["correct"])
     return {
         "n": n,
         "execution_accuracy": round(sum(r["correct"] for r in results) / max(n, 1), 4),
@@ -83,6 +101,12 @@ def summarise(all_results: list[dict]) -> dict:
         "avg_input_tokens": round(sum(r["input_tokens"] for r in results) / max(n, 1)),
         "avg_output_tokens": round(sum(r["output_tokens"] for r in results) / max(n, 1)),
         "avg_seconds": round(sum(r["seconds"] for r in results) / max(n, 1), 2),
+        # answers with the numbers typed in (SELECT 83.0 / 150): how many, and how many scored as correct
+        "typed_in_answers": sum(r.get("typed_in", False) for r in results),
+        "typed_in_correct": sum(r.get("typed_in", False) and r["correct"] for r in results),
+        # with --attempts: how often k attempts agreed, and how often the answer was then right
+        **({"by_agreement": {str(k): {"share": round(len(v) / n, 4), "accuracy": round(sum(v) / len(v), 4)}
+                             for k, v in sorted(by_agree.items(), reverse=True)}} if by_agree else {}),
         "stop_reasons": dict(Counter(r["stop"] for r in results)),
         "excluded_gold_errors": len(scored) - n,
         "excluded_infra_errors": len(all_results) - len(scored),
@@ -100,19 +124,31 @@ def main() -> None:
     ap.add_argument("--max-turns", type=int, default=10)
     ap.add_argument("--no-think", action="store_true",
                     help="turn off Qwen3 reasoning (as in RL training), via the chat template")
+    ap.add_argument("--preload", action="store_true",
+                    help="start with every table already listed and described (openai backend)")
+    ap.add_argument("--describe", action="store_true", help="show BIRD's column descriptions in describe_table")
+    ap.add_argument("--strict", action="store_true", help="send back an answer with typed-in numbers once")
+    ap.add_argument("--attempts", type=int, default=1, help="ask N times and vote on the result (openai backend)")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out", type=Path, default=Path("runs/eval"))
     ap.add_argument("--resume", type=Path, default=None, metavar="RUN_DIR",
                     help="continue a run: keep its finished questions, redo the missing and "
                          "server-error ones (same --data/--sample/--limit as the original run)")
     args = ap.parse_args()
+    if args.backend != "openai" and (args.preload or args.attempts > 1):
+        ap.error("--preload and --attempts need --backend openai")
 
     questions, db_root = DATASETS[args.data]
     examples = load_examples(questions, db_root, limit=args.limit)
     if args.sample and args.sample < len(examples):
         examples = random.Random(SAMPLE_SEED).sample(examples, args.sample)
-    backend = (make_backend(args.backend, args.model, think=False) if args.no_think
-               else make_backend(args.backend, args.model))
+    think = {"think": False} if args.no_think else {}
+    backend = make_backend(args.backend, args.model, **think)
+    retry = make_backend(args.backend, args.model, temperature=RETRY_TEMPERATURE, **think) if args.attempts > 1 else None
+    # every option that changes the result is part of the run's name
+    variant = "".join(["-nothink" * args.no_think, "-preload" * args.preload, "-describe" * args.describe,
+                       "-strict" * args.strict, f"-vote{args.attempts}" * (args.attempts > 1),
+                       f"-turns{args.max_turns}" * (args.max_turns != 10)])
 
     subset = f"s{args.sample}" if args.sample else (f"n{args.limit}" if args.limit else "all")
     done: list[dict] = []
@@ -125,7 +161,7 @@ def main() -> None:
         print(f"Resuming {run_dir}: {len(done)} finished, {len(examples)} to run")
     else:
         run_dir = (args.out / f"{time.strftime('%Y%m%d-%H%M%S')}_{args.data}-{subset}_"
-                              f"{args.model.replace('/', '_')}{'-nothink' if args.no_think else ''}")
+                              f"{args.model.replace('/', '_')}{variant}")
         run_dir.mkdir(parents=True, exist_ok=True)
     total = len(done) + len(examples)
     print(f"Evaluating {backend.name} on {len(examples)} {args.data} questions -> {run_dir}")
@@ -133,7 +169,8 @@ def main() -> None:
     results = list(done)
     infra_in_a_row = 0
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        futures = [pool.submit(evaluate_one, backend, ex, args.max_turns) for ex in examples]
+        futures = [pool.submit(evaluate_one, backend, ex, args.max_turns, retry, args.attempts, args.preload,
+                               args.describe, args.strict) for ex in examples]
         for fut in as_completed(futures):
             r = fut.result()
             results.append(r)
@@ -149,7 +186,7 @@ def main() -> None:
                       f"Fix the connection, then continue with:  --resume {run_dir}")
                 break
 
-    summary = {"backend": backend.name, "data": args.data, **summarise(results)}
+    summary = {"backend": backend.name + variant.removeprefix("-nothink"), "data": args.data, **summarise(results)}
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=2))
     if summary["excluded_infra_errors"] or len(results) < total:
