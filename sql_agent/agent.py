@@ -49,11 +49,15 @@ class Episode:
         return asdict(self)
 
 
+PRELOAD_MAX_TABLES = 30   # larger schemas would crowd the context; the model looks them up itself
+
+
 def run_episode(backend: Backend, env: SQLEnv, question: str, evidence: str = "",
                 max_turns: int = 10, max_nudges: int = 2,
                 on_event: Callable[[dict[str, Any]], None] | None = None, preload: bool = False) -> Episode:
     """on_event: called with each trace entry as it happens (the API streams them to the UI).
-    preload: start as if the model had already listed and described every table, which costs no turns."""
+    preload: start as if the model had already listed and described every table, which costs no turns
+    (OpenAI-compatible backends; skipped for databases with more than PRELOAD_MAX_TABLES tables)."""
     ep = Episode(question=question)
 
     def log(entry: dict[str, Any]) -> None:
@@ -63,8 +67,8 @@ def run_episode(backend: Backend, env: SQLEnv, question: str, evidence: str = ""
 
     session = backend.new_session(SYSTEM_PROMPT, build_user_prompt(question, evidence), TOOLS)
     nudges = 0
-    if preload:
-        tables = env.executor.tables()
+    tables = env.executor.tables() if preload and hasattr(session, "add_past_calls") else []
+    if 0 < len(tables) <= PRELOAD_MAX_TABLES:
         for calls in ([ToolCall("pre_0", "list_tables", {})],
                       [ToolCall(f"pre_{i}", "describe_table", {"table": t}) for i, t in enumerate(tables, 1)]):
             results = [(c, env.call(c.name, c.args)) for c in calls]

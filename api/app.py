@@ -170,7 +170,7 @@ def create_app(models: dict[str, config.ModelConfig] | None = None,
         hint = " ".join(t for t in (workspace.notes(req.db_id) if workspace else "", req.evidence.strip()) if t)
         return ask_and_vote(backends[req.model, False], backends.get((req.model, True)),
                             lambda: SQLEnv(executor=dbs.executor(req.db_id), reject_constants=True),
-                            req.question, hint, req.attempts, on_event, max_turns=max_turns)
+                            req.question, hint, req.attempts, on_event, max_turns=max_turns, preload=True)
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:

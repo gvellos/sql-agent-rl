@@ -261,7 +261,7 @@ function newRun(body) {
         }
       } else if (e.role === "tool") {
         addStep(e.is_error ? "err" : "", e.is_error ? "!" : "↳",
-          el("div", { class: "step-title", text: e.is_error ? `${e.name} failed` : `${e.name} result` }),
+          el("div", { class: "step-title", text: e.is_error ? `${e.name} failed` : e.preloaded ? `${e.name} (looked up before the model starts)` : `${e.name} result` }),
           el("pre", { class: e.is_error ? "err" : "", text: e.content }));
       } else if (e.role === "user") {
         addStep("", "↻", el("div", { class: "step-title", text: "Nudge: " + e.text }));

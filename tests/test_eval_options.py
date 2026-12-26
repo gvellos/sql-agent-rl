@@ -68,3 +68,13 @@ def test_attempts_are_scored_by_the_vote(toy_db):
     s = summarise([r, typed])
     assert (s["typed_in_answers"], s["typed_in_correct"]) == (1, 1)
     assert s["by_agreement"] == {"2": {"share": 0.5, "accuracy": 1.0}}
+
+
+def test_preload_is_skipped_where_it_cannot_work(toy_db, monkeypatch):
+    from sql_agent import agent
+    ep = run_episode(ScriptedBackend(submit(GOLD)), SQLEnv(toy_db), "How many?", preload=True)   # no add_past_calls
+    assert ep.stop == "submitted" and not any(e.get("preloaded") for e in ep.trace)
+    monkeypatch.setattr(agent, "PRELOAD_MAX_TABLES", 1)
+    session = ScriptedBackend(submit(GOLD)).session
+    session.add_past_calls = lambda results: (_ for _ in ()).throw(AssertionError("schema too large to preload"))
+    assert run_episode(SimpleNamespace(new_session=lambda *a: session), SQLEnv(toy_db), "How many?", preload=True).stop == "submitted"
