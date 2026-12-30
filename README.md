@@ -8,6 +8,9 @@ own CSV, Excel or SQLite files, and a **Kubernetes** deployment.
 > never seen in training), level with an untrained Qwen3-32B (47.2%) in the same mode, thinking off.
 > On the 1,333 questions that played no part in choosing the checkpoint: 31.2% → 45.9%.
 >
+> **Without more training:** showing the model every table from the start and voting over 5 attempts
+> raises it to **56.0%**, level with the 32B thinking at length (54.3%, p = 0.18). [Details](#gains-without-training)
+>
 > **In practice:** a single answer is wrong about half the time on this benchmark. The app therefore
 > always shows the SQL, and can ask several times and [show how far the attempts agree](#when-to-trust-it).
 
@@ -186,6 +189,30 @@ only 78% of the time, against 86%), but the binary run catches up by step 70. On
   with one run each a real difference of a few points either way can't be ruled out. grpo-v3 stays
   the released checkpoint.
 
+### Gains without training
+
+The same trained model (grpo-v3-binary, step 110), full BIRD dev, thinking off. The untrained 4B shows how
+much of each gain needs no training at all:
+
+| Setup | 4B untrained | **4B + GRPO** | Generated tokens / question (ours) |
+|---|---|---|---|
+| as trained (10 turns, looks up the schema itself) | 31.4% | 47.9% | 597 |
+| every table already listed and described (`--preload`) | 41.1% | 51.4% | 415 |
+| + BIRD's column descriptions (`--describe`) | 41.5% | 49.0% | 374 |
+| 15 turns instead of 10 | 33.6% | 48.9% | 647 |
+| 5 attempts, vote on the result (`--attempts 5`) | | 52.9% | 2,959 |
+| **every table + 5 attempts** | | **56.0%** | 2,047 |
+
+- **Training taught more than looking up the schema.** Given the schema, the untrained model gains 10
+  points, but the trained one stays 10 points ahead (51.4% vs 41.1%; 217 questions fixed, 59 broken).
+- **Schema plus voting is the best setup**: +8.1 points over one attempt (p ≈ 10⁻¹¹), and 56.0% also on the
+  1,333 questions not used to choose the checkpoint. It is above the 32B with thinking (54.3%; 185 vs 159,
+  p = 0.18, so a tie), with a model 8× smaller and fewer generated tokens (2,047 vs 2,730).
+- **Did not help:** column descriptions (lower than the schema alone) and more turns (+1.0, p = 0.29).
+- **The app now uses the schema preload**, and voting with 3 or 5 attempts is one click.
+- **Typed-in answers grow with the schema shown**: 26 in the best setup, 13 of them scored as correct
+  (0.8 points), a reason to reject them in the reward of the next training run.
+
 ### When to trust it
 
 Ask several times, run every submitted query, and keep the result most attempts agree on
@@ -203,9 +230,8 @@ Five trained checkpoints voting on the full dev set (`python -m eval.vote_runs`)
 
 - **Voting helps:** 52.4%, against 47.9% for the best single checkpoint (51.9% against 47.0% without the
   200 selection questions). With three checkpoints: 50.8%, and 73% right when all three agree.
-- **Not yet measured:** these voters are five *different checkpoints*. The app asks *one* model several
-  times, whose attempts may repeat the same mistake, so its agreement may mean less. `--attempts`
-  in `eval/run_eval.py` measures exactly that and is next on the roadmap.
+- **The same holds for one model asked 5 times**, as in the app (schema shown, `--attempts 5`): 5 of 5
+  agree on 46% of questions and are then right 79% of the time; 4 of 5: 56%; 3: 41%; 2: 22%; 1: 5%.
 - **Even full agreement is wrong about one time in four.** Read the SQL before relying on a number.
 
 ### Compared with published work
@@ -286,17 +312,19 @@ Done:
 
 Next, in this order:
 
-- [ ] **1. Run it without the HPC**: merge the adapter, convert to GGUF and quantise, so the model runs on a
-  laptop; measure what quantising costs on the 200 questions
-- [ ] **2. Cheap gains, no training** (options are ready, `EXTRA=` in `scripts/hpc.sh eval`): schema from the
-  start (`--preload`), column descriptions (`--describe`), 15 turns, voting with one model
-  (`--attempts 5`). Also for the untrained 4B: without that, it's unknown how much of the RL gain is
-  just learning to look up the schema
-- [ ] **3. A fairer test**: the revised BIRD dev set, and a small set of questions on own files
-- [ ] **4. Train again**, with what step 2 shows: a reward that rejects typed-in answers, supervised training
-  on the model's own correct episodes first, then GRPO; checkpoint chosen on questions outside dev
-- [ ] **5. Daily use**: saved questions, follow-up questions, simple charts
-- [ ] **6. Safety and write-up**: prompt-injection tests (malicious text in database rows), demo video
+- [x] **1. Cheap gains** (no training): schema from the start and voting, 47.9% → 56.0%
+  ([details](#gains-without-training))
+- [ ] **2. A fairer test**: the revised BIRD dev set, and a small set of questions on own files
+- [ ] **3. Train again (grpo-v4)**: schema shown from the start, a reward that rejects typed-in answers,
+  supervised training on the model's own correct episodes first, then GRPO; checkpoint chosen on
+  held-out training questions
+- [ ] **4. Model registry with a promotion gate**: every new model gets the same evaluation jobs, and replaces
+  the served one only if it is significantly better (MLflow)
+- [ ] **5. Small/large router**: answer with the 4B; when its attempts disagree, ask a larger model
+  (picking whichever of the 4B and the thinking 32B is right would reach 63.4%)
+- [ ] **6. Daily use**: saved questions, follow-up questions, simple charts; optionally run on a laptop (GGUF)
+- [ ] **7. Safety**: prompt-injection tests (malicious text in database rows), guardrails
+- [ ] **8. Write-up and demo video**
 
 ## Quickstart
 
