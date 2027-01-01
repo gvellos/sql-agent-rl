@@ -213,6 +213,26 @@ much of each gain needs no training at all:
 - **Typed-in answers grow with the schema shown**: 26 in the best setup, 13 of them scored as correct
   (0.8 points), a reason to reject them in the reward of the next training run.
 
+### On BIRD's revised dev set
+
+BIRD's authors published a [revised dev set](https://huggingface.co/datasets/birdsql/bird_sql_dev_20251106)
+(2025-11-06): the same databases and question ids, with 182 questions, 378 hints and 451 reference queries
+changed (`--data bird-1106`; 2 reference queries fail and are left out):
+
+| | Original dev | Revised dev | Unchanged questions (919) | Changed questions (613) |
+|---|---|---|---|---|
+| 4B untrained | 31.5% | 30.4% | 35.4% → 35.7% | 25.6% → 22.3% |
+| 4B + GRPO, one attempt | 47.9% | 46.1% | 53.6% → 52.7% | 39.3% → 36.2% |
+| 4B + GRPO, schema + 5 attempts | 56.0% | 54.0% | 61.7% → 61.3% | 47.5% → 43.1% |
+
+- **The conclusions hold**: training adds 15.7 points (325 questions fixed, 84 broken), schema + voting
+  another 7.9 (p ≈ 10⁻¹¹), and 5 agreeing attempts are right 80% of the time.
+- **Scores drop by about 2 points, all on the changed questions**, which were often rewritten to be harder.
+  Fixing the reference answers did not reveal answers of ours that had been marked wrong unfairly.
+- For orientation, BIRD's own baselines on this set range from 36.7% (Llama-3.1-8B) and 49.2%
+  (Qwen2.5-Coder-7B) to 69.0% (Gemini 3 Pro). Their setup is not described there and probably shows the
+  full schema in the prompt, so these are not like-for-like comparisons.
+
 ### When to trust it
 
 Ask several times, run every submitted query, and keep the result most attempts agree on
@@ -314,7 +334,8 @@ Next, in this order:
 
 - [x] **1. Cheap gains** (no training): schema from the start and voting, 47.9% → 56.0%
   ([details](#gains-without-training))
-- [ ] **2. A fairer test**: the revised BIRD dev set, and a small set of questions on own files
+- [ ] **2. A fairer test**: the revised BIRD dev set (done: [54.0%](#on-birds-revised-dev-set)), and a small
+  set of questions on own files
 - [ ] **3. Train again (grpo-v4)**: schema shown from the start, a reward that rejects typed-in answers,
   supervised training on the model's own correct episodes first, then GRPO; checkpoint chosen on
   held-out training questions

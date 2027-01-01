@@ -37,6 +37,8 @@ MAX_INFRA_ERRORS_IN_A_ROW = 5
 DATASETS = {
     "toy": ("data/toy/questions.json", "data/toy/databases"),
     "bird": ("data/bird/dev/dev.json", "data/bird/dev/dev_databases"),
+    # BIRD's revised dev set (2025-11-06): same databases, corrected questions, hints and SQL
+    "bird-1106": ("data/bird/dev_20251106/dev.json", "data/bird/dev/dev_databases"),
 }
 
 
