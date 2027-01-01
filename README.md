@@ -233,6 +233,29 @@ changed (`--data bird-1106`; 2 reference queries fail and are left out):
   (Qwen2.5-Coder-7B) to 69.0% (Gemini 3 Pro). Their setup is not described there and probably shows the
   full schema in the prompt, so these are not like-for-like comparisons.
 
+### On public data imported like your own files
+
+34 questions on three public datasets, imported with the app's importer and asked with **no hints**, as a
+person would ask them (`python scripts/make_realworld.py`, then `--data realworld`):
+Our World in Data CO2 emissions (one table, 79 columns), the Chinook music shop (11 tables) and Danish hourly
+electricity prices for 2024 (Energinet). Each question is ~3 points, so only large differences count.
+
+| | Exact answer | Right answer, extra columns allowed |
+|---|---|---|
+| 4B untrained | 41% (14) | 59% (20) |
+| **4B + GRPO, one attempt** | **65% (22)** | **74% (25)** |
+| 4B + GRPO, schema shown | 59% (20) | 68% (23) |
+| 4B + GRPO, schema + 5 attempts | 56% (19) | 65% (22) |
+
+- **Training carries over to new kinds of data**: 22 against 14 questions (music shop 9/12, electricity 8/10).
+- **Schema and voting did not help here**, unlike on BIRD; with 34 questions that is within noise.
+- **The main failure is data the model can't know about.** The CO2 table mixes countries with rows such as
+  "World" and "High-income countries"; the model sums or ranks all of them (5 of its 12 misses), and it
+  takes "30 billion tonnes" literally where the column is in million tonnes. A note in the app
+  ("rows without iso_code are regions; co2 is in million tonnes") is exactly what these questions lack.
+- **Agreement means less on unfamiliar data**: 5 of 5 attempts agreed on 76% of the questions but were right
+  only 65% of the time (80% on BIRD), because the same misunderstanding repeats in every attempt.
+
 ### When to trust it
 
 Ask several times, run every submitted query, and keep the result most attempts agree on
@@ -334,8 +357,8 @@ Next, in this order:
 
 - [x] **1. Cheap gains** (no training): schema from the start and voting, 47.9% → 56.0%
   ([details](#gains-without-training))
-- [ ] **2. A fairer test**: the revised BIRD dev set (done: [54.0%](#on-birds-revised-dev-set)), and a small
-  set of questions on own files
+- [x] **2. A fairer test**: the revised BIRD dev set ([54.0%](#on-birds-revised-dev-set)) and 34 questions on
+  public data ([65%](#on-public-data-imported-like-your-own-files))
 - [ ] **3. Train again (grpo-v4)**: schema shown from the start, a reward that rejects typed-in answers,
   supervised training on the model's own correct episodes first, then GRPO; checkpoint chosen on
   held-out training questions

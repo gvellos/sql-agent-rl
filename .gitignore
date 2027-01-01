@@ -9,6 +9,8 @@ __pycache__/
 # Data: BIRD is downloaded, the small toy DB is committed
 data/*
 !data/toy/
+!data/realworld/
+data/realworld/databases/
 
 # Outputs
 runs/

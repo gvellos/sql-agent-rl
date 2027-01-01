@@ -97,7 +97,8 @@ job_script() {
 upload_code() {
   CODE="$BASE/code/$1"
   (cd "$HERE/.." && git ls-files -co --exclude-standard -z | COPYFILE_DISABLE=1 tar --no-xattrs -czf - --null -T -) \
-    | remote "mkdir -p '$CODE' && tar -xzf - -C '$CODE' && mkdir -p '$CODE/data' && ln -sfn '$BASE/data/bird' '$CODE/data/bird'"
+    | remote "mkdir -p '$CODE' && tar -xzf - -C '$CODE' && mkdir -p '$CODE/data' && ln -sfn '$BASE/data/bird' '$CODE/data/bird' \
+            && mkdir -p '$BASE/data/realworld/databases' && ln -sfn '$BASE/data/realworld/databases' '$CODE/data/realworld/databases'"
 }
 remote_base() {
   BASE=$(remote 'cat $HOME/.sql-agent-rl/base 2>/dev/null') || true
@@ -255,6 +256,14 @@ case "${1:-}" in
         -e "ssh ${SSH_OPTS[*]} -o BatchMode=yes" "$HPC_HOST:$BASE/runs/train/" "$HERE/../runs/train/"
     fi
     echo "Done. See:  make report"
+    ;;
+
+  realworld)
+    # The real-world test set's databases (built by scripts/make_realworld.py) to scratch, for `eval`.
+    need_login; remote_base
+    remote "mkdir -p '$BASE/data/realworld/databases'"
+    rsync -a -e "ssh ${SSH_OPTS[*]} -o BatchMode=yes" "$HERE/../data/realworld/databases/" "$HPC_HOST:$BASE/data/realworld/databases/"
+    echo "Uploaded. Then:  DATA=realworld ... bash scripts/hpc.sh eval"
     ;;
 
   adapter)

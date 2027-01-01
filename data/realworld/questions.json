@@ -1,0 +1,274 @@
+[
+ {
+  "question_id": 0,
+  "db_id": "co2",
+  "question": "How much CO2 did Denmark emit in 2023?",
+  "evidence": "",
+  "SQL": "SELECT co2 FROM owid_co2_data WHERE country = 'Denmark' AND year = 2023",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 1,
+  "db_id": "co2",
+  "question": "What were Denmark's CO2 emissions per person in the year 2000?",
+  "evidence": "",
+  "SQL": "SELECT co2_per_capita FROM owid_co2_data WHERE country = 'Denmark' AND year = 2000",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 2,
+  "db_id": "co2",
+  "question": "What share of the world's CO2 emissions came from China in 2023?",
+  "evidence": "",
+  "SQL": "SELECT share_global_co2 FROM owid_co2_data WHERE country = 'China' AND year = 2023",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 3,
+  "db_id": "co2",
+  "question": "What was the population of the world in 2020?",
+  "evidence": "",
+  "SQL": "SELECT population FROM owid_co2_data WHERE country = 'World' AND year = 2020",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 4,
+  "db_id": "co2",
+  "question": "Which country emitted the most CO2 in 2023?",
+  "evidence": "",
+  "SQL": "SELECT country FROM owid_co2_data WHERE iso_code IS NOT NULL AND iso_code <> '' AND year = 2023 ORDER BY co2 DESC LIMIT 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 5,
+  "db_id": "co2",
+  "question": "Which country had the largest population in 2023?",
+  "evidence": "",
+  "SQL": "SELECT country FROM owid_co2_data WHERE iso_code IS NOT NULL AND iso_code <> '' AND year = 2023 ORDER BY population DESC LIMIT 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 6,
+  "db_id": "co2",
+  "question": "List the five countries with the highest CO2 emissions per person in 2023.",
+  "evidence": "",
+  "SQL": "SELECT country FROM owid_co2_data WHERE iso_code IS NOT NULL AND iso_code <> '' AND year = 2023 AND co2_per_capita IS NOT NULL ORDER BY co2_per_capita DESC LIMIT 5",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 7,
+  "db_id": "co2",
+  "question": "In which year were Denmark's CO2 emissions highest?",
+  "evidence": "",
+  "SQL": "SELECT year FROM owid_co2_data WHERE country = 'Denmark' ORDER BY co2 DESC LIMIT 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 8,
+  "db_id": "co2",
+  "question": "How much CO2 did the world emit from coal in 2023?",
+  "evidence": "",
+  "SQL": "SELECT coal_co2 FROM owid_co2_data WHERE country = 'World' AND year = 2023",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 9,
+  "db_id": "co2",
+  "question": "In which year did global CO2 emissions first go above 30 billion tonnes?",
+  "evidence": "",
+  "SQL": "SELECT MIN(year) FROM owid_co2_data WHERE country = 'World' AND co2 > 30000",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 10,
+  "db_id": "co2",
+  "question": "How many countries emitted more CO2 per person than Denmark in 2023?",
+  "evidence": "",
+  "SQL": "SELECT COUNT(*) FROM owid_co2_data WHERE iso_code IS NOT NULL AND iso_code <> '' AND year = 2023 AND co2_per_capita > (SELECT co2_per_capita FROM owid_co2_data WHERE country = 'Denmark' AND year = 2023)",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 11,
+  "db_id": "co2",
+  "question": "By how many percent did Denmark's CO2 emissions fall from 1990 to 2023? Round to one decimal.",
+  "evidence": "",
+  "SQL": "SELECT ROUND(100.0 * (a.co2 - b.co2) / a.co2, 1) FROM owid_co2_data a, owid_co2_data b WHERE a.country = 'Denmark' AND a.year = 1990 AND b.country = 'Denmark' AND b.year = 2023",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 12,
+  "db_id": "music_store",
+  "question": "How many customers do we have in Brazil?",
+  "evidence": "",
+  "SQL": "SELECT COUNT(*) FROM Customer WHERE Country = 'Brazil'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 13,
+  "db_id": "music_store",
+  "question": "How many tracks are longer than 10 minutes?",
+  "evidence": "",
+  "SQL": "SELECT COUNT(*) FROM Track WHERE Milliseconds > 600000",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 14,
+  "db_id": "music_store",
+  "question": "How many invoices were sent to customers in Germany?",
+  "evidence": "",
+  "SQL": "SELECT COUNT(*) FROM Invoice WHERE BillingCountry = 'Germany'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 15,
+  "db_id": "music_store",
+  "question": "Which country has the most customers?",
+  "evidence": "",
+  "SQL": "SELECT Country FROM Customer GROUP BY Country ORDER BY COUNT(*) DESC LIMIT 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 16,
+  "db_id": "music_store",
+  "question": "What was our total revenue in 2011?",
+  "evidence": "",
+  "SQL": "SELECT SUM(Total) FROM Invoice WHERE strftime('%Y', InvoiceDate) = '2011'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 17,
+  "db_id": "music_store",
+  "question": "Which genre has the most tracks?",
+  "evidence": "",
+  "SQL": "SELECT g.Name FROM Track t JOIN Genre g ON g.GenreId = t.GenreId GROUP BY g.GenreId ORDER BY COUNT(*) DESC LIMIT 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 18,
+  "db_id": "music_store",
+  "question": "Which artist has the most albums?",
+  "evidence": "",
+  "SQL": "SELECT ar.Name FROM Album al JOIN Artist ar ON ar.ArtistId = al.ArtistId GROUP BY ar.ArtistId ORDER BY COUNT(*) DESC LIMIT 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 19,
+  "db_id": "music_store",
+  "question": "What is the email address of the customer who has spent the most money?",
+  "evidence": "",
+  "SQL": "SELECT c.Email FROM Customer c JOIN Invoice i ON i.CustomerId = c.CustomerId GROUP BY c.CustomerId ORDER BY SUM(i.Total) DESC LIMIT 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 20,
+  "db_id": "music_store",
+  "question": "What is the last name of the support rep whose customers have spent the most in total?",
+  "evidence": "",
+  "SQL": "SELECT e.LastName FROM Employee e JOIN Customer c ON c.SupportRepId = e.EmployeeId JOIN Invoice i ON i.CustomerId = c.CustomerId GROUP BY e.EmployeeId ORDER BY SUM(i.Total) DESC LIMIT 1",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 21,
+  "db_id": "music_store",
+  "question": "How much revenue did Rock tracks bring in?",
+  "evidence": "",
+  "SQL": "SELECT SUM(il.UnitPrice * il.Quantity) FROM InvoiceLine il JOIN Track t ON t.TrackId = il.TrackId JOIN Genre g ON g.GenreId = t.GenreId WHERE g.Name = 'Rock'",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 22,
+  "db_id": "music_store",
+  "question": "Which customers have never bought a Jazz track? Give their customer ids.",
+  "evidence": "",
+  "SQL": "SELECT CustomerId FROM Customer WHERE CustomerId NOT IN (SELECT i.CustomerId FROM Invoice i JOIN InvoiceLine il ON il.InvoiceId = i.InvoiceId JOIN Track t ON t.TrackId = il.TrackId JOIN Genre g ON g.GenreId = t.GenreId WHERE g.Name = 'Jazz')",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 23,
+  "db_id": "music_store",
+  "question": "How many employees report to the general manager?",
+  "evidence": "",
+  "SQL": "SELECT COUNT(*) FROM Employee WHERE ReportsTo = (SELECT EmployeeId FROM Employee WHERE Title = 'General Manager')",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 24,
+  "db_id": "electricity",
+  "question": "How many hours in 2024 had a negative electricity price in DK1?",
+  "evidence": "",
+  "SQL": "SELECT COUNT(*) FROM Elspotpriser_2024 WHERE PriceArea = 'DK1' AND SpotPriceDKK < 0",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 25,
+  "db_id": "electricity",
+  "question": "What was the highest electricity price in DK2 in 2024, in DKK?",
+  "evidence": "",
+  "SQL": "SELECT MAX(SpotPriceDKK) FROM Elspotpriser_2024 WHERE PriceArea = 'DK2'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 26,
+  "db_id": "electricity",
+  "question": "What was the lowest price in euros in DK2?",
+  "evidence": "",
+  "SQL": "SELECT MIN(SpotPriceEUR) FROM Elspotpriser_2024 WHERE PriceArea = 'DK2'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 27,
+  "db_id": "electricity",
+  "question": "In how many hours was the price in DK1 exactly zero?",
+  "evidence": "",
+  "SQL": "SELECT COUNT(*) FROM Elspotpriser_2024 WHERE PriceArea = 'DK1' AND SpotPriceDKK = 0",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 28,
+  "db_id": "electricity",
+  "question": "At what time, Danish time, was the electricity price in DK1 highest?",
+  "evidence": "",
+  "SQL": "SELECT HourDK FROM Elspotpriser_2024 WHERE PriceArea = 'DK1' ORDER BY SpotPriceDKK DESC LIMIT 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 29,
+  "db_id": "electricity",
+  "question": "What was the average price in DK1 in 2024, in DKK? Round to two decimals.",
+  "evidence": "",
+  "SQL": "SELECT ROUND(AVG(SpotPriceDKK), 2) FROM Elspotpriser_2024 WHERE PriceArea = 'DK1'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 30,
+  "db_id": "electricity",
+  "question": "What was the average price in euros in DK2 in December 2024? Round to two decimals.",
+  "evidence": "",
+  "SQL": "SELECT ROUND(AVG(SpotPriceEUR), 2) FROM Elspotpriser_2024 WHERE PriceArea = 'DK2' AND HourDK LIKE '2024-12-%'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 31,
+  "db_id": "electricity",
+  "question": "In how many hours was electricity more expensive in DK2 than in DK1?",
+  "evidence": "",
+  "SQL": "SELECT COUNT(*) FROM Elspotpriser_2024 a JOIN Elspotpriser_2024 b ON a.HourUTC = b.HourUTC WHERE a.PriceArea = 'DK2' AND b.PriceArea = 'DK1' AND a.SpotPriceDKK > b.SpotPriceDKK",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 32,
+  "db_id": "electricity",
+  "question": "On which date was the average price in DK1 lowest? Answer as YYYY-MM-DD.",
+  "evidence": "",
+  "SQL": "SELECT substr(HourDK, 1, 10) FROM Elspotpriser_2024 WHERE PriceArea = 'DK1' GROUP BY substr(HourDK, 1, 10) ORDER BY AVG(SpotPriceDKK) LIMIT 1",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 33,
+  "db_id": "electricity",
+  "question": "What was the average DK1 price between 17:00 and 20:00 Danish time (the hours starting at 17, 18 and 19), in DKK? Round to two decimals.",
+  "evidence": "",
+  "SQL": "SELECT ROUND(AVG(SpotPriceDKK), 2) FROM Elspotpriser_2024 WHERE PriceArea = 'DK1' AND CAST(substr(HourDK, 12, 2) AS INTEGER) BETWEEN 17 AND 19",
+  "difficulty": "challenging"
+ }
+]
