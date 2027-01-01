@@ -6,6 +6,8 @@
   GET  /api/databases/{db}/schema   columns of every table (the UI's schema panel)
   GET  /api/databases/{db}/examples example questions; asking one with its example_id also
                                     checks the answer against the reference SQL
+  GET  /api/databases/{db}/suggested-notes  notes drafted from the data (sql_agent/profile.py): totals mixed
+                                    in with rows, codes, one column per period, numbers kept as text
   POST /api/ask                     run the agent, return everything at the end
   POST /api/ask/stream              same, streamed as Server-Sent Events: one `step` event per
                                     model turn or tool result, then `done` with the answer
@@ -45,6 +47,7 @@ from sql_agent.db import reads_a_table
 from sql_agent.env import SQLEnv, SQLError
 from sql_agent.executor import Databases, Executor, LocalDatabases
 from sql_agent.importer import ImportFileError
+from sql_agent.profile import suggest_notes
 from sql_agent.reward import PRED_TIMEOUT_S, _normalise
 from sql_agent.vote import RETRY_TEMPERATURE, Vote
 from sql_agent.vote import ask as ask_and_vote
@@ -207,6 +210,15 @@ def create_app(models: dict[str, config.ModelConfig] | None = None,
         known(db_id)
         return [{"id": ex.id, "question": ex.question, "evidence": ex.evidence,
                  "difficulty": ex.difficulty} for ex in examples.get(db_id, [])]
+
+    @app.get("/api/databases/{db_id}/suggested-notes")
+    def suggested_notes(db_id: str) -> dict[str, str]:
+        known(db_id)
+        ex = dbs.executor(db_id)
+        try:
+            return {"text": suggest_notes(ex, workspace.found(db_id) if workspace else None)}
+        finally:
+            ex.close()
 
     @app.post("/api/databases/{db_id}/query")
     def query(db_id: str, req: QueryRequest) -> dict[str, Any]:

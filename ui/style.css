@@ -170,6 +170,8 @@ pre.sql { white-space: pre-wrap; overflow-wrap: anywhere; }
 .import-log p { margin: 8px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .import-log p.failed { color: var(--bad); }
 .notes-label { display: block; margin: 14px 0 4px; font-size: 13px; color: var(--muted); }
+.notes-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.notes-head .notes-label { margin-bottom: 0; }
 #notes {
   width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--surface); color: var(--text); font: inherit; font-size: 13px; resize: vertical;

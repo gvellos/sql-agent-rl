@@ -109,3 +109,37 @@ def test_semicolon_in_a_text_value_is_one_statement(toy_db):
     assert execute(conn, "SELECT 'a;b' -- done; really")[1] == [("a;b",)]
     with pytest.raises(SQLError, match="one statement"):
         execute(conn, "SELECT 1; SELECT 2")
+
+
+def test_statistics_office_layout(tmp_path):
+    """As Statistics Denmark exports a table: title lines, unnamed label columns written once per group,
+    '..' for values not available, one column per period."""
+    openpyxl = pytest.importorskip("openpyxl")
+    book = openpyxl.Workbook()
+    ws = book.active
+    ws.title = "BIL51"
+    for row in (["New cars by owner, fuel and month"], ["Unit: number"], [None, None, "2025M01", "2025M02"],
+                ["All", "Petrol", 10, 12], [None, "Electric", 30, ".."],
+                ["Households", "Petrol", 4, 5], [None, "Electric", 20, 21]):
+        ws.append(row)
+    book.save(tmp_path / "cars.xlsx")
+    out = tmp_path / "out.sqlite"
+    notes = import_file(tmp_path / "cars.xlsx", out)
+    db = sqlite3.connect(out)
+    assert [r[1] for r in db.execute("PRAGMA table_info(BIL51)")] == ["column_1", "column_2", "_2025M01", "_2025M02"]
+    assert db.execute("SELECT * FROM BIL51").fetchall() == [
+        ("All", "Petrol", 10, 12), ("All", "Electric", 30, None),
+        ("Households", "Petrol", 4, 5), ("Households", "Electric", 20, 21)]
+    assert "skipped 2 lines above the header: 'New cars by owner, fuel and month'; 'Unit: number'" in notes[1]
+    assert any("repeated down its group" in n for n in notes)
+
+
+def test_title_line_in_a_csv_and_ordinary_blanks_stay_blank(tmp_path):
+    db, notes = load(tmp_path, "sales.csv", "Sales 2025\n\nregion,city,amount\nNorth,Aalborg,5\n,Aarhus,7\n")
+    assert db.execute("SELECT * FROM sales").fetchall() == [("North", "Aalborg", 5), (None, "Aarhus", 7)]
+    assert "skipped 1 line above the header: 'Sales 2025'" in notes[1]
+
+
+def test_one_column_file_keeps_its_header(tmp_path):
+    db, _ = load(tmp_path, "names.csv", "name\nAda\nGrace\n")
+    assert db.execute("SELECT name FROM names").fetchall() == [("Ada",), ("Grace",)]

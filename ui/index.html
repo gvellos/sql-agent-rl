@@ -33,7 +33,8 @@
         <input id="file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.sqlite,.sqlite3,.db" multiple hidden>
         <div id="import-log" class="import-log" role="status"></div>
         <div id="own-tools" hidden>
-          <label class="notes-label" for="notes">Notes for the model</label>
+          <div class="notes-head"><label class="notes-label" for="notes">Notes for the model</label>
+            <button id="suggest-notes" type="button" class="link">Suggest from the data</button></div>
           <textarea id="notes" rows="4" maxlength="2000" placeholder="What the names mean, e.g. 'amount is in DKK; status 3 = cancelled'"></textarea>
           <div class="own-row"><span id="notes-state" class="muted"></span>
             <button id="delete-db" type="button" class="link danger">Delete this database</button></div>

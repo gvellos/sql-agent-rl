@@ -270,5 +270,509 @@
   "evidence": "Hourly day-ahead electricity prices for 2024. DK1 is West Denmark, DK2 is East Denmark. SpotPriceDKK is DKK per MWh, SpotPriceEUR is EUR per MWh. HourDK (Danish time) and HourUTC are the start of the hour, as text like 2024-12-12T17:00:00.",
   "SQL": "SELECT ROUND(AVG(SpotPriceDKK), 2) FROM Elspotpriser_2024 WHERE PriceArea = 'DK1' AND CAST(substr(HourDK, 12, 2) AS INTEGER) BETWEEN 17 AND 19",
   "difficulty": "challenging"
+ },
+ {
+  "question_id": 34,
+  "db_id": "befolkning",
+  "question": "How many people lived in Denmark on 1 January 2026?",
+  "evidence": "Population on the first day of each quarter, from Statistics Denmark (table FOLK1A): TID 2026K1 is 1 January 2026. OMRÅDE mixes three levels: 'Hele landet' is all of Denmark, the five 'Region ...' values are regions, the others are municipalities (København is Copenhagen; Christiansø is listed on its own). KØN: 'I alt' both sexes, 'Mænd' men, 'Kvinder' women. ALDER is text such as '45 år' (45 years); 'Alder i alt' is all ages together. INDHOLD is the number of people.",
+  "SQL": "SELECT INDHOLD FROM FOLK1A_befolkning WHERE OMRÅDE = 'Hele landet' AND KØN = 'I alt' AND ALDER = 'Alder i alt' AND TID = '2026K1'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 35,
+  "db_id": "befolkning",
+  "question": "What was the population of Aarhus at the start of 2026?",
+  "evidence": "Population on the first day of each quarter, from Statistics Denmark (table FOLK1A): TID 2026K1 is 1 January 2026. OMRÅDE mixes three levels: 'Hele landet' is all of Denmark, the five 'Region ...' values are regions, the others are municipalities (København is Copenhagen; Christiansø is listed on its own). KØN: 'I alt' both sexes, 'Mænd' men, 'Kvinder' women. ALDER is text such as '45 år' (45 years); 'Alder i alt' is all ages together. INDHOLD is the number of people.",
+  "SQL": "SELECT INDHOLD FROM FOLK1A_befolkning WHERE OMRÅDE = 'Aarhus' AND KØN = 'I alt' AND ALDER = 'Alder i alt' AND TID = '2026K1'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 36,
+  "db_id": "befolkning",
+  "question": "How many women lived in Copenhagen municipality at the start of 2021?",
+  "evidence": "Population on the first day of each quarter, from Statistics Denmark (table FOLK1A): TID 2026K1 is 1 January 2026. OMRÅDE mixes three levels: 'Hele landet' is all of Denmark, the five 'Region ...' values are regions, the others are municipalities (København is Copenhagen; Christiansø is listed on its own). KØN: 'I alt' both sexes, 'Mænd' men, 'Kvinder' women. ALDER is text such as '45 år' (45 years); 'Alder i alt' is all ages together. INDHOLD is the number of people.",
+  "SQL": "SELECT INDHOLD FROM FOLK1A_befolkning WHERE OMRÅDE = 'København' AND KØN = 'Kvinder' AND ALDER = 'Alder i alt' AND TID = '2021K1'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 37,
+  "db_id": "befolkning",
+  "question": "Hvor mange mænd boede i Odense i starten af 2016?",
+  "evidence": "Population on the first day of each quarter, from Statistics Denmark (table FOLK1A): TID 2026K1 is 1 January 2026. OMRÅDE mixes three levels: 'Hele landet' is all of Denmark, the five 'Region ...' values are regions, the others are municipalities (København is Copenhagen; Christiansø is listed on its own). KØN: 'I alt' both sexes, 'Mænd' men, 'Kvinder' women. ALDER is text such as '45 år' (45 years); 'Alder i alt' is all ages together. INDHOLD is the number of people.",
+  "SQL": "SELECT INDHOLD FROM FOLK1A_befolkning WHERE OMRÅDE = 'Odense' AND KØN = 'Mænd' AND ALDER = 'Alder i alt' AND TID = '2016K1'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 38,
+  "db_id": "befolkning",
+  "question": "How many 100-year-olds lived in Denmark at the start of 2026?",
+  "evidence": "Population on the first day of each quarter, from Statistics Denmark (table FOLK1A): TID 2026K1 is 1 January 2026. OMRÅDE mixes three levels: 'Hele landet' is all of Denmark, the five 'Region ...' values are regions, the others are municipalities (København is Copenhagen; Christiansø is listed on its own). KØN: 'I alt' both sexes, 'Mænd' men, 'Kvinder' women. ALDER is text such as '45 år' (45 years); 'Alder i alt' is all ages together. INDHOLD is the number of people.",
+  "SQL": "SELECT INDHOLD FROM FOLK1A_befolkning WHERE OMRÅDE = 'Hele landet' AND KØN = 'I alt' AND ALDER = '100 år' AND TID = '2026K1'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 39,
+  "db_id": "befolkning",
+  "question": "Which region had the most inhabitants at the start of 2026?",
+  "evidence": "Population on the first day of each quarter, from Statistics Denmark (table FOLK1A): TID 2026K1 is 1 January 2026. OMRÅDE mixes three levels: 'Hele landet' is all of Denmark, the five 'Region ...' values are regions, the others are municipalities (København is Copenhagen; Christiansø is listed on its own). KØN: 'I alt' both sexes, 'Mænd' men, 'Kvinder' women. ALDER is text such as '45 år' (45 years); 'Alder i alt' is all ages together. INDHOLD is the number of people.",
+  "SQL": "SELECT OMRÅDE FROM FOLK1A_befolkning WHERE OMRÅDE LIKE 'Region %' AND KØN = 'I alt' AND ALDER = 'Alder i alt' AND TID = '2026K1' ORDER BY INDHOLD DESC LIMIT 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 40,
+  "db_id": "befolkning",
+  "question": "Which municipality had the largest population at the start of 2026?",
+  "evidence": "Population on the first day of each quarter, from Statistics Denmark (table FOLK1A): TID 2026K1 is 1 January 2026. OMRÅDE mixes three levels: 'Hele landet' is all of Denmark, the five 'Region ...' values are regions, the others are municipalities (København is Copenhagen; Christiansø is listed on its own). KØN: 'I alt' both sexes, 'Mænd' men, 'Kvinder' women. ALDER is text such as '45 år' (45 years); 'Alder i alt' is all ages together. INDHOLD is the number of people.",
+  "SQL": "SELECT OMRÅDE FROM FOLK1A_befolkning WHERE OMRÅDE <> 'Hele landet' AND OMRÅDE NOT LIKE 'Region %' AND KØN = 'I alt' AND ALDER = 'Alder i alt' AND TID = '2026K1' ORDER BY INDHOLD DESC LIMIT 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 41,
+  "db_id": "befolkning",
+  "question": "By how many people did Denmark's population grow from the start of 2016 to the start of 2026?",
+  "evidence": "Population on the first day of each quarter, from Statistics Denmark (table FOLK1A): TID 2026K1 is 1 January 2026. OMRÅDE mixes three levels: 'Hele landet' is all of Denmark, the five 'Region ...' values are regions, the others are municipalities (København is Copenhagen; Christiansø is listed on its own). KØN: 'I alt' both sexes, 'Mænd' men, 'Kvinder' women. ALDER is text such as '45 år' (45 years); 'Alder i alt' is all ages together. INDHOLD is the number of people.",
+  "SQL": "SELECT (SELECT INDHOLD FROM FOLK1A_befolkning WHERE OMRÅDE = 'Hele landet' AND KØN = 'I alt' AND ALDER = 'Alder i alt' AND TID = '2026K1') - (SELECT INDHOLD FROM FOLK1A_befolkning WHERE OMRÅDE = 'Hele landet' AND KØN = 'I alt' AND ALDER = 'Alder i alt' AND TID = '2016K1')",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 42,
+  "db_id": "befolkning",
+  "question": "How many children under 18 lived in Denmark at the start of 2026?",
+  "evidence": "Population on the first day of each quarter, from Statistics Denmark (table FOLK1A): TID 2026K1 is 1 January 2026. OMRÅDE mixes three levels: 'Hele landet' is all of Denmark, the five 'Region ...' values are regions, the others are municipalities (København is Copenhagen; Christiansø is listed on its own). KØN: 'I alt' both sexes, 'Mænd' men, 'Kvinder' women. ALDER is text such as '45 år' (45 years); 'Alder i alt' is all ages together. INDHOLD is the number of people.",
+  "SQL": "SELECT SUM(INDHOLD) FROM FOLK1A_befolkning WHERE OMRÅDE = 'Hele landet' AND KØN = 'I alt' AND ALDER <> 'Alder i alt' AND CAST(ALDER AS INTEGER) < 18 AND TID = '2026K1'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 43,
+  "db_id": "befolkning",
+  "question": "What percentage of Denmark's population were women at the start of 2026? Round to one decimal.",
+  "evidence": "Population on the first day of each quarter, from Statistics Denmark (table FOLK1A): TID 2026K1 is 1 January 2026. OMRÅDE mixes three levels: 'Hele landet' is all of Denmark, the five 'Region ...' values are regions, the others are municipalities (København is Copenhagen; Christiansø is listed on its own). KØN: 'I alt' both sexes, 'Mænd' men, 'Kvinder' women. ALDER is text such as '45 år' (45 years); 'Alder i alt' is all ages together. INDHOLD is the number of people.",
+  "SQL": "SELECT ROUND(100.0 * (SELECT INDHOLD FROM FOLK1A_befolkning WHERE OMRÅDE = 'Hele landet' AND KØN = 'Kvinder' AND ALDER = 'Alder i alt' AND TID = '2026K1') / (SELECT INDHOLD FROM FOLK1A_befolkning WHERE OMRÅDE = 'Hele landet' AND KØN = 'I alt' AND ALDER = 'Alder i alt' AND TID = '2026K1'), 1)",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 44,
+  "db_id": "befolkning",
+  "question": "Hvor mange personer på 65 år eller derover boede i Region Nordjylland i starten af 2026?",
+  "evidence": "Population on the first day of each quarter, from Statistics Denmark (table FOLK1A): TID 2026K1 is 1 January 2026. OMRÅDE mixes three levels: 'Hele landet' is all of Denmark, the five 'Region ...' values are regions, the others are municipalities (København is Copenhagen; Christiansø is listed on its own). KØN: 'I alt' both sexes, 'Mænd' men, 'Kvinder' women. ALDER is text such as '45 år' (45 years); 'Alder i alt' is all ages together. INDHOLD is the number of people.",
+  "SQL": "SELECT SUM(INDHOLD) FROM FOLK1A_befolkning WHERE OMRÅDE = 'Region Nordjylland' AND KØN = 'I alt' AND ALDER <> 'Alder i alt' AND CAST(ALDER AS INTEGER) >= 65 AND TID = '2026K1'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 45,
+  "db_id": "befolkning",
+  "question": "Which municipality grew the most in percent from the start of 2016 to the start of 2026?",
+  "evidence": "Population on the first day of each quarter, from Statistics Denmark (table FOLK1A): TID 2026K1 is 1 January 2026. OMRÅDE mixes three levels: 'Hele landet' is all of Denmark, the five 'Region ...' values are regions, the others are municipalities (København is Copenhagen; Christiansø is listed on its own). KØN: 'I alt' both sexes, 'Mænd' men, 'Kvinder' women. ALDER is text such as '45 år' (45 years); 'Alder i alt' is all ages together. INDHOLD is the number of people.",
+  "SQL": "SELECT a.OMRÅDE FROM FOLK1A_befolkning a JOIN FOLK1A_befolkning b ON a.OMRÅDE = b.OMRÅDE AND b.KØN = 'I alt' AND b.ALDER = 'Alder i alt' AND b.TID = '2016K1' WHERE a.OMRÅDE <> 'Hele landet' AND a.OMRÅDE NOT LIKE 'Region %' AND a.KØN = 'I alt' AND a.ALDER = 'Alder i alt' AND a.TID = '2026K1' ORDER BY 1.0 * a.INDHOLD / b.INDHOLD DESC LIMIT 1",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 46,
+  "db_id": "befolkning",
+  "question": "What was the average age of the population of Denmark at the start of 2026, counting each person by their age in whole years? Round to one decimal.",
+  "evidence": "Population on the first day of each quarter, from Statistics Denmark (table FOLK1A): TID 2026K1 is 1 January 2026. OMRÅDE mixes three levels: 'Hele landet' is all of Denmark, the five 'Region ...' values are regions, the others are municipalities (København is Copenhagen; Christiansø is listed on its own). KØN: 'I alt' both sexes, 'Mænd' men, 'Kvinder' women. ALDER is text such as '45 år' (45 years); 'Alder i alt' is all ages together. INDHOLD is the number of people.",
+  "SQL": "SELECT ROUND(1.0 * SUM(CAST(ALDER AS INTEGER) * INDHOLD) / SUM(INDHOLD), 1) FROM FOLK1A_befolkning WHERE OMRÅDE = 'Hele landet' AND KØN = 'I alt' AND ALDER <> 'Alder i alt' AND TID = '2026K1'",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 47,
+  "db_id": "befolkning",
+  "question": "Hvilken region havde flest indbyggere på 80 år eller derover i starten af 2026?",
+  "evidence": "Population on the first day of each quarter, from Statistics Denmark (table FOLK1A): TID 2026K1 is 1 January 2026. OMRÅDE mixes three levels: 'Hele landet' is all of Denmark, the five 'Region ...' values are regions, the others are municipalities (København is Copenhagen; Christiansø is listed on its own). KØN: 'I alt' both sexes, 'Mænd' men, 'Kvinder' women. ALDER is text such as '45 år' (45 years); 'Alder i alt' is all ages together. INDHOLD is the number of people.",
+  "SQL": "SELECT OMRÅDE FROM FOLK1A_befolkning WHERE OMRÅDE LIKE 'Region %' AND KØN = 'I alt' AND ALDER <> 'Alder i alt' AND CAST(ALDER AS INTEGER) >= 80 AND TID = '2026K1' GROUP BY OMRÅDE ORDER BY SUM(INDHOLD) DESC LIMIT 1",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 48,
+  "db_id": "befolkning",
+  "question": "How many more men than women aged 20 to 29 lived in Denmark at the start of 2026?",
+  "evidence": "Population on the first day of each quarter, from Statistics Denmark (table FOLK1A): TID 2026K1 is 1 January 2026. OMRÅDE mixes three levels: 'Hele landet' is all of Denmark, the five 'Region ...' values are regions, the others are municipalities (København is Copenhagen; Christiansø is listed on its own). KØN: 'I alt' both sexes, 'Mænd' men, 'Kvinder' women. ALDER is text such as '45 år' (45 years); 'Alder i alt' is all ages together. INDHOLD is the number of people.",
+  "SQL": "SELECT SUM(CASE WHEN KØN = 'Mænd' THEN INDHOLD ELSE -INDHOLD END) FROM FOLK1A_befolkning WHERE OMRÅDE = 'Hele landet' AND KØN IN ('Mænd', 'Kvinder') AND ALDER <> 'Alder i alt' AND CAST(ALDER AS INTEGER) BETWEEN 20 AND 29 AND TID = '2026K1'",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 49,
+  "db_id": "befolkning",
+  "question": "In Region Hovedstaden, how many more people were there aged 0 to 17 in 2026 than in 2016?",
+  "evidence": "Population on the first day of each quarter, from Statistics Denmark (table FOLK1A): TID 2026K1 is 1 January 2026. OMRÅDE mixes three levels: 'Hele landet' is all of Denmark, the five 'Region ...' values are regions, the others are municipalities (København is Copenhagen; Christiansø is listed on its own). KØN: 'I alt' both sexes, 'Mænd' men, 'Kvinder' women. ALDER is text such as '45 år' (45 years); 'Alder i alt' is all ages together. INDHOLD is the number of people.",
+  "SQL": "SELECT SUM(CASE WHEN TID = '2026K1' THEN INDHOLD ELSE -INDHOLD END) FROM FOLK1A_befolkning WHERE OMRÅDE = 'Region Hovedstaden' AND KØN = 'I alt' AND ALDER <> 'Alder i alt' AND CAST(ALDER AS INTEGER) < 18 AND TID IN ('2016K1', '2026K1')",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 50,
+  "db_id": "nye_biler",
+  "question": "How many new electric cars were registered in Denmark in March 2025?",
+  "evidence": "New passenger cars registered in Denmark each month, from Statistics Denmark (table BIL51). column_1 is the owner: 'I alt' all owners, 'Husholdningerne' households, 'Erhvervene' businesses. column_2 is the fuel: 'Drivmidler i alt' all fuels together, Benzin petrol, Diesel, El electric, Benzinhybrid petrol hybrid, Dieselhybrid diesel hybrid, Brint hydrogen, N-gas natural gas, F-gas LPG, Petroleum kerosene, Metanol methanol, Ætanol ethanol. Every other column is one month: _2025M03 is March 2025. Empty cells are values not available.",
+  "SQL": "SELECT _2025M03 FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 51,
+  "db_id": "nye_biler",
+  "question": "How many new cars were registered in total in November 2026?",
+  "evidence": "New passenger cars registered in Denmark each month, from Statistics Denmark (table BIL51). column_1 is the owner: 'I alt' all owners, 'Husholdningerne' households, 'Erhvervene' businesses. column_2 is the fuel: 'Drivmidler i alt' all fuels together, Benzin petrol, Diesel, El electric, Benzinhybrid petrol hybrid, Dieselhybrid diesel hybrid, Brint hydrogen, N-gas natural gas, F-gas LPG, Petroleum kerosene, Metanol methanol, Ætanol ethanol. Every other column is one month: _2025M03 is March 2025. Empty cells are values not available.",
+  "SQL": "SELECT _2026M11 FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Drivmidler i alt'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 52,
+  "db_id": "nye_biler",
+  "question": "How many new diesel cars did households register in January 2020?",
+  "evidence": "New passenger cars registered in Denmark each month, from Statistics Denmark (table BIL51). column_1 is the owner: 'I alt' all owners, 'Husholdningerne' households, 'Erhvervene' businesses. column_2 is the fuel: 'Drivmidler i alt' all fuels together, Benzin petrol, Diesel, El electric, Benzinhybrid petrol hybrid, Dieselhybrid diesel hybrid, Brint hydrogen, N-gas natural gas, F-gas LPG, Petroleum kerosene, Metanol methanol, Ætanol ethanol. Every other column is one month: _2025M03 is March 2025. Empty cells are values not available.",
+  "SQL": "SELECT _2020M01 FROM BIL51 WHERE column_1 = 'Husholdningerne' AND column_2 = 'Diesel'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 53,
+  "db_id": "nye_biler",
+  "question": "Hvor mange nye benzinbiler blev indregistreret i december 2024?",
+  "evidence": "New passenger cars registered in Denmark each month, from Statistics Denmark (table BIL51). column_1 is the owner: 'I alt' all owners, 'Husholdningerne' households, 'Erhvervene' businesses. column_2 is the fuel: 'Drivmidler i alt' all fuels together, Benzin petrol, Diesel, El electric, Benzinhybrid petrol hybrid, Dieselhybrid diesel hybrid, Brint hydrogen, N-gas natural gas, F-gas LPG, Petroleum kerosene, Metanol methanol, Ætanol ethanol. Every other column is one month: _2025M03 is March 2025. Empty cells are values not available.",
+  "SQL": "SELECT _2024M12 FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 54,
+  "db_id": "nye_biler",
+  "question": "How many new petrol hybrid cars were registered in January 2022?",
+  "evidence": "New passenger cars registered in Denmark each month, from Statistics Denmark (table BIL51). column_1 is the owner: 'I alt' all owners, 'Husholdningerne' households, 'Erhvervene' businesses. column_2 is the fuel: 'Drivmidler i alt' all fuels together, Benzin petrol, Diesel, El electric, Benzinhybrid petrol hybrid, Dieselhybrid diesel hybrid, Brint hydrogen, N-gas natural gas, F-gas LPG, Petroleum kerosene, Metanol methanol, Ætanol ethanol. Every other column is one month: _2025M03 is March 2025. Empty cells are values not available.",
+  "SQL": "SELECT _2022M01 FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzinhybrid'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 55,
+  "db_id": "nye_biler",
+  "question": "How many new electric cars were registered in 2024 in total?",
+  "evidence": "New passenger cars registered in Denmark each month, from Statistics Denmark (table BIL51). column_1 is the owner: 'I alt' all owners, 'Husholdningerne' households, 'Erhvervene' businesses. column_2 is the fuel: 'Drivmidler i alt' all fuels together, Benzin petrol, Diesel, El electric, Benzinhybrid petrol hybrid, Dieselhybrid diesel hybrid, Brint hydrogen, N-gas natural gas, F-gas LPG, Petroleum kerosene, Metanol methanol, Ætanol ethanol. Every other column is one month: _2025M03 is March 2025. Empty cells are values not available.",
+  "SQL": "SELECT _2024M01 + _2024M02 + _2024M03 + _2024M04 + _2024M05 + _2024M06 + _2024M07 + _2024M08 + _2024M09 + _2024M10 + _2024M11 + _2024M12 FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 56,
+  "db_id": "nye_biler",
+  "question": "What share of the new cars registered in October 2026 were electric, in percent? Round to one decimal.",
+  "evidence": "New passenger cars registered in Denmark each month, from Statistics Denmark (table BIL51). column_1 is the owner: 'I alt' all owners, 'Husholdningerne' households, 'Erhvervene' businesses. column_2 is the fuel: 'Drivmidler i alt' all fuels together, Benzin petrol, Diesel, El electric, Benzinhybrid petrol hybrid, Dieselhybrid diesel hybrid, Brint hydrogen, N-gas natural gas, F-gas LPG, Petroleum kerosene, Metanol methanol, Ætanol ethanol. Every other column is one month: _2025M03 is March 2025. Empty cells are values not available.",
+  "SQL": "SELECT ROUND(100.0 * (SELECT _2026M10 FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El') / (SELECT _2026M10 FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Drivmidler i alt'), 1)",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 57,
+  "db_id": "nye_biler",
+  "question": "Did households or businesses register more new electric cars in June 2026?",
+  "evidence": "New passenger cars registered in Denmark each month, from Statistics Denmark (table BIL51). column_1 is the owner: 'I alt' all owners, 'Husholdningerne' households, 'Erhvervene' businesses. column_2 is the fuel: 'Drivmidler i alt' all fuels together, Benzin petrol, Diesel, El electric, Benzinhybrid petrol hybrid, Dieselhybrid diesel hybrid, Brint hydrogen, N-gas natural gas, F-gas LPG, Petroleum kerosene, Metanol methanol, Ætanol ethanol. Every other column is one month: _2025M03 is March 2025. Empty cells are values not available.",
+  "SQL": "SELECT column_1 FROM BIL51 WHERE column_1 IN ('Husholdningerne', 'Erhvervene') AND column_2 = 'El' ORDER BY _2026M06 DESC LIMIT 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 58,
+  "db_id": "nye_biler",
+  "question": "Which fuel type, other than electric, had the most new registrations in November 2026?",
+  "evidence": "New passenger cars registered in Denmark each month, from Statistics Denmark (table BIL51). column_1 is the owner: 'I alt' all owners, 'Husholdningerne' households, 'Erhvervene' businesses. column_2 is the fuel: 'Drivmidler i alt' all fuels together, Benzin petrol, Diesel, El electric, Benzinhybrid petrol hybrid, Dieselhybrid diesel hybrid, Brint hydrogen, N-gas natural gas, F-gas LPG, Petroleum kerosene, Metanol methanol, Ætanol ethanol. Every other column is one month: _2025M03 is March 2025. Empty cells are values not available.",
+  "SQL": "SELECT column_2 FROM BIL51 WHERE column_1 = 'I alt' AND column_2 NOT IN ('Drivmidler i alt', 'El') ORDER BY _2026M11 DESC LIMIT 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 59,
+  "db_id": "nye_biler",
+  "question": "How many new cars did businesses register in 2011 in total?",
+  "evidence": "New passenger cars registered in Denmark each month, from Statistics Denmark (table BIL51). column_1 is the owner: 'I alt' all owners, 'Husholdningerne' households, 'Erhvervene' businesses. column_2 is the fuel: 'Drivmidler i alt' all fuels together, Benzin petrol, Diesel, El electric, Benzinhybrid petrol hybrid, Dieselhybrid diesel hybrid, Brint hydrogen, N-gas natural gas, F-gas LPG, Petroleum kerosene, Metanol methanol, Ætanol ethanol. Every other column is one month: _2025M03 is March 2025. Empty cells are values not available.",
+  "SQL": "SELECT _2011M01 + _2011M02 + _2011M03 + _2011M04 + _2011M05 + _2011M06 + _2011M07 + _2011M08 + _2011M09 + _2011M10 + _2011M11 + _2011M12 FROM BIL51 WHERE column_1 = 'Erhvervene' AND column_2 = 'Drivmidler i alt'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 60,
+  "db_id": "nye_biler",
+  "question": "How many new petrol hybrid cars did households register from January to November 2026?",
+  "evidence": "New passenger cars registered in Denmark each month, from Statistics Denmark (table BIL51). column_1 is the owner: 'I alt' all owners, 'Husholdningerne' households, 'Erhvervene' businesses. column_2 is the fuel: 'Drivmidler i alt' all fuels together, Benzin petrol, Diesel, El electric, Benzinhybrid petrol hybrid, Dieselhybrid diesel hybrid, Brint hydrogen, N-gas natural gas, F-gas LPG, Petroleum kerosene, Metanol methanol, Ætanol ethanol. Every other column is one month: _2025M03 is March 2025. Empty cells are values not available.",
+  "SQL": "SELECT _2026M01 + _2026M02 + _2026M03 + _2026M04 + _2026M05 + _2026M06 + _2026M07 + _2026M08 + _2026M09 + _2026M10 + _2026M11 FROM BIL51 WHERE column_1 = 'Husholdningerne' AND column_2 = 'Benzinhybrid'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 61,
+  "db_id": "nye_biler",
+  "question": "In which month of 2025 were the most new electric cars registered? Answer like 2025M03.",
+  "evidence": "New passenger cars registered in Denmark each month, from Statistics Denmark (table BIL51). column_1 is the owner: 'I alt' all owners, 'Husholdningerne' households, 'Erhvervene' businesses. column_2 is the fuel: 'Drivmidler i alt' all fuels together, Benzin petrol, Diesel, El electric, Benzinhybrid petrol hybrid, Dieselhybrid diesel hybrid, Brint hydrogen, N-gas natural gas, F-gas LPG, Petroleum kerosene, Metanol methanol, Ætanol ethanol. Every other column is one month: _2025M03 is March 2025. Empty cells are values not available.",
+  "SQL": "SELECT month FROM (SELECT '2025M01' AS month, _2025M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M02' AS month, _2025M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M03' AS month, _2025M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M04' AS month, _2025M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M05' AS month, _2025M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M06' AS month, _2025M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M07' AS month, _2025M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M08' AS month, _2025M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M09' AS month, _2025M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M10' AS month, _2025M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M11' AS month, _2025M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M12' AS month, _2025M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El') ORDER BY n DESC LIMIT 1",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 62,
+  "db_id": "nye_biler",
+  "question": "How many more new electric cars were registered in 2025 than in 2024?",
+  "evidence": "New passenger cars registered in Denmark each month, from Statistics Denmark (table BIL51). column_1 is the owner: 'I alt' all owners, 'Husholdningerne' households, 'Erhvervene' businesses. column_2 is the fuel: 'Drivmidler i alt' all fuels together, Benzin petrol, Diesel, El electric, Benzinhybrid petrol hybrid, Dieselhybrid diesel hybrid, Brint hydrogen, N-gas natural gas, F-gas LPG, Petroleum kerosene, Metanol methanol, Ætanol ethanol. Every other column is one month: _2025M03 is March 2025. Empty cells are values not available.",
+  "SQL": "SELECT (_2025M01 + _2025M02 + _2025M03 + _2025M04 + _2025M05 + _2025M06 + _2025M07 + _2025M08 + _2025M09 + _2025M10 + _2025M11 + _2025M12) - (_2024M01 + _2024M02 + _2024M03 + _2024M04 + _2024M05 + _2024M06 + _2024M07 + _2024M08 + _2024M09 + _2024M10 + _2024M11 + _2024M12) FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El'",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 63,
+  "db_id": "nye_biler",
+  "question": "In 2015, were more new petrol cars or diesel cars registered?",
+  "evidence": "New passenger cars registered in Denmark each month, from Statistics Denmark (table BIL51). column_1 is the owner: 'I alt' all owners, 'Husholdningerne' households, 'Erhvervene' businesses. column_2 is the fuel: 'Drivmidler i alt' all fuels together, Benzin petrol, Diesel, El electric, Benzinhybrid petrol hybrid, Dieselhybrid diesel hybrid, Brint hydrogen, N-gas natural gas, F-gas LPG, Petroleum kerosene, Metanol methanol, Ætanol ethanol. Every other column is one month: _2025M03 is March 2025. Empty cells are values not available.",
+  "SQL": "SELECT column_2 FROM BIL51 WHERE column_1 = 'I alt' AND column_2 IN ('Benzin', 'Diesel') ORDER BY _2015M01 + _2015M02 + _2015M03 + _2015M04 + _2015M05 + _2015M06 + _2015M07 + _2015M08 + _2015M09 + _2015M10 + _2015M11 + _2015M12 DESC LIMIT 1",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 64,
+  "db_id": "nye_biler",
+  "question": "In which month were more new electric cars than petrol cars registered for the first time? Answer like 2025M03.",
+  "evidence": "New passenger cars registered in Denmark each month, from Statistics Denmark (table BIL51). column_1 is the owner: 'I alt' all owners, 'Husholdningerne' households, 'Erhvervene' businesses. column_2 is the fuel: 'Drivmidler i alt' all fuels together, Benzin petrol, Diesel, El electric, Benzinhybrid petrol hybrid, Dieselhybrid diesel hybrid, Brint hydrogen, N-gas natural gas, F-gas LPG, Petroleum kerosene, Metanol methanol, Ætanol ethanol. Every other column is one month: _2025M03 is March 2025. Empty cells are values not available.",
+  "SQL": "SELECT e.month FROM (SELECT '2011M01' AS month, _2011M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2011M02' AS month, _2011M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2011M03' AS month, _2011M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2011M04' AS month, _2011M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2011M05' AS month, _2011M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2011M06' AS month, _2011M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2011M07' AS month, _2011M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2011M08' AS month, _2011M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2011M09' AS month, _2011M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2011M10' AS month, _2011M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2011M11' AS month, _2011M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2011M12' AS month, _2011M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2012M01' AS month, _2012M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2012M02' AS month, _2012M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2012M03' AS month, _2012M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2012M04' AS month, _2012M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2012M05' AS month, _2012M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2012M06' AS month, _2012M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2012M07' AS month, _2012M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2012M08' AS month, _2012M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2012M09' AS month, _2012M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2012M10' AS month, _2012M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2012M11' AS month, _2012M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2012M12' AS month, _2012M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2013M01' AS month, _2013M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2013M02' AS month, _2013M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2013M03' AS month, _2013M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2013M04' AS month, _2013M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2013M05' AS month, _2013M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2013M06' AS month, _2013M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2013M07' AS month, _2013M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2013M08' AS month, _2013M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2013M09' AS month, _2013M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2013M10' AS month, _2013M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2013M11' AS month, _2013M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2013M12' AS month, _2013M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2014M01' AS month, _2014M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2014M02' AS month, _2014M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2014M03' AS month, _2014M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2014M04' AS month, _2014M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2014M05' AS month, _2014M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2014M06' AS month, _2014M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2014M07' AS month, _2014M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2014M08' AS month, _2014M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2014M09' AS month, _2014M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2014M10' AS month, _2014M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2014M11' AS month, _2014M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2014M12' AS month, _2014M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2015M01' AS month, _2015M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2015M02' AS month, _2015M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2015M03' AS month, _2015M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2015M04' AS month, _2015M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2015M05' AS month, _2015M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2015M06' AS month, _2015M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2015M07' AS month, _2015M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2015M08' AS month, _2015M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2015M09' AS month, _2015M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2015M10' AS month, _2015M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2015M11' AS month, _2015M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2015M12' AS month, _2015M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2016M01' AS month, _2016M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2016M02' AS month, _2016M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2016M03' AS month, _2016M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2016M04' AS month, _2016M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2016M05' AS month, _2016M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2016M06' AS month, _2016M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2016M07' AS month, _2016M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2016M08' AS month, _2016M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2016M09' AS month, _2016M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2016M10' AS month, _2016M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2016M11' AS month, _2016M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2016M12' AS month, _2016M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2017M01' AS month, _2017M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2017M02' AS month, _2017M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2017M03' AS month, _2017M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2017M04' AS month, _2017M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2017M05' AS month, _2017M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2017M06' AS month, _2017M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2017M07' AS month, _2017M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2017M08' AS month, _2017M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2017M09' AS month, _2017M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2017M10' AS month, _2017M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2017M11' AS month, _2017M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2017M12' AS month, _2017M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2018M01' AS month, _2018M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2018M02' AS month, _2018M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2018M03' AS month, _2018M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2018M04' AS month, _2018M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2018M05' AS month, _2018M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2018M06' AS month, _2018M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2018M07' AS month, _2018M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2018M08' AS month, _2018M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2018M09' AS month, _2018M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2018M10' AS month, _2018M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2018M11' AS month, _2018M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2018M12' AS month, _2018M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2019M01' AS month, _2019M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2019M02' AS month, _2019M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2019M03' AS month, _2019M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2019M04' AS month, _2019M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2019M05' AS month, _2019M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2019M06' AS month, _2019M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2019M07' AS month, _2019M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2019M08' AS month, _2019M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2019M09' AS month, _2019M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2019M10' AS month, _2019M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2019M11' AS month, _2019M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2019M12' AS month, _2019M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2020M01' AS month, _2020M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2020M02' AS month, _2020M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2020M03' AS month, _2020M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2020M04' AS month, _2020M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2020M05' AS month, _2020M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2020M06' AS month, _2020M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2020M07' AS month, _2020M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2020M08' AS month, _2020M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2020M09' AS month, _2020M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2020M10' AS month, _2020M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2020M11' AS month, _2020M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2020M12' AS month, _2020M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2021M01' AS month, _2021M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2021M02' AS month, _2021M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2021M03' AS month, _2021M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2021M04' AS month, _2021M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2021M05' AS month, _2021M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2021M06' AS month, _2021M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2021M07' AS month, _2021M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2021M08' AS month, _2021M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2021M09' AS month, _2021M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2021M10' AS month, _2021M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2021M11' AS month, _2021M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2021M12' AS month, _2021M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2022M01' AS month, _2022M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2022M02' AS month, _2022M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2022M03' AS month, _2022M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2022M04' AS month, _2022M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2022M05' AS month, _2022M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2022M06' AS month, _2022M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2022M07' AS month, _2022M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2022M08' AS month, _2022M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2022M09' AS month, _2022M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2022M10' AS month, _2022M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2022M11' AS month, _2022M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2022M12' AS month, _2022M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2023M01' AS month, _2023M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2023M02' AS month, _2023M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2023M03' AS month, _2023M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2023M04' AS month, _2023M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2023M05' AS month, _2023M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2023M06' AS month, _2023M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2023M07' AS month, _2023M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2023M08' AS month, _2023M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2023M09' AS month, _2023M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2023M10' AS month, _2023M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2023M11' AS month, _2023M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2023M12' AS month, _2023M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2024M01' AS month, _2024M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2024M02' AS month, _2024M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2024M03' AS month, _2024M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2024M04' AS month, _2024M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2024M05' AS month, _2024M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2024M06' AS month, _2024M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2024M07' AS month, _2024M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2024M08' AS month, _2024M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2024M09' AS month, _2024M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2024M10' AS month, _2024M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2024M11' AS month, _2024M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2024M12' AS month, _2024M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M01' AS month, _2025M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M02' AS month, _2025M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M03' AS month, _2025M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M04' AS month, _2025M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M05' AS month, _2025M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M06' AS month, _2025M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M07' AS month, _2025M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M08' AS month, _2025M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M09' AS month, _2025M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M10' AS month, _2025M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M11' AS month, _2025M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2025M12' AS month, _2025M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2026M01' AS month, _2026M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2026M02' AS month, _2026M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2026M03' AS month, _2026M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2026M04' AS month, _2026M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2026M05' AS month, _2026M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2026M06' AS month, _2026M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2026M07' AS month, _2026M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2026M08' AS month, _2026M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2026M09' AS month, _2026M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2026M10' AS month, _2026M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El' UNION ALL SELECT '2026M11' AS month, _2026M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'El') e JOIN (SELECT '2011M01' AS month, _2011M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2011M02' AS month, _2011M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2011M03' AS month, _2011M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2011M04' AS month, _2011M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2011M05' AS month, _2011M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2011M06' AS month, _2011M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2011M07' AS month, _2011M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2011M08' AS month, _2011M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2011M09' AS month, _2011M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2011M10' AS month, _2011M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2011M11' AS month, _2011M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2011M12' AS month, _2011M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2012M01' AS month, _2012M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2012M02' AS month, _2012M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2012M03' AS month, _2012M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2012M04' AS month, _2012M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2012M05' AS month, _2012M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2012M06' AS month, _2012M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2012M07' AS month, _2012M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2012M08' AS month, _2012M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2012M09' AS month, _2012M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2012M10' AS month, _2012M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2012M11' AS month, _2012M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2012M12' AS month, _2012M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2013M01' AS month, _2013M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2013M02' AS month, _2013M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2013M03' AS month, _2013M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2013M04' AS month, _2013M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2013M05' AS month, _2013M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2013M06' AS month, _2013M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2013M07' AS month, _2013M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2013M08' AS month, _2013M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2013M09' AS month, _2013M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2013M10' AS month, _2013M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2013M11' AS month, _2013M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2013M12' AS month, _2013M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2014M01' AS month, _2014M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2014M02' AS month, _2014M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2014M03' AS month, _2014M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2014M04' AS month, _2014M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2014M05' AS month, _2014M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2014M06' AS month, _2014M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2014M07' AS month, _2014M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2014M08' AS month, _2014M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2014M09' AS month, _2014M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2014M10' AS month, _2014M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2014M11' AS month, _2014M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2014M12' AS month, _2014M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2015M01' AS month, _2015M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2015M02' AS month, _2015M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2015M03' AS month, _2015M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2015M04' AS month, _2015M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2015M05' AS month, _2015M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2015M06' AS month, _2015M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2015M07' AS month, _2015M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2015M08' AS month, _2015M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2015M09' AS month, _2015M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2015M10' AS month, _2015M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2015M11' AS month, _2015M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2015M12' AS month, _2015M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2016M01' AS month, _2016M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2016M02' AS month, _2016M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2016M03' AS month, _2016M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2016M04' AS month, _2016M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2016M05' AS month, _2016M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2016M06' AS month, _2016M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2016M07' AS month, _2016M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2016M08' AS month, _2016M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2016M09' AS month, _2016M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2016M10' AS month, _2016M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2016M11' AS month, _2016M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2016M12' AS month, _2016M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2017M01' AS month, _2017M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2017M02' AS month, _2017M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2017M03' AS month, _2017M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2017M04' AS month, _2017M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2017M05' AS month, _2017M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2017M06' AS month, _2017M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2017M07' AS month, _2017M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2017M08' AS month, _2017M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2017M09' AS month, _2017M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2017M10' AS month, _2017M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2017M11' AS month, _2017M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2017M12' AS month, _2017M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2018M01' AS month, _2018M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2018M02' AS month, _2018M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2018M03' AS month, _2018M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2018M04' AS month, _2018M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2018M05' AS month, _2018M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2018M06' AS month, _2018M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2018M07' AS month, _2018M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2018M08' AS month, _2018M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2018M09' AS month, _2018M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2018M10' AS month, _2018M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2018M11' AS month, _2018M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2018M12' AS month, _2018M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2019M01' AS month, _2019M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2019M02' AS month, _2019M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2019M03' AS month, _2019M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2019M04' AS month, _2019M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2019M05' AS month, _2019M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2019M06' AS month, _2019M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2019M07' AS month, _2019M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2019M08' AS month, _2019M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2019M09' AS month, _2019M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2019M10' AS month, _2019M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2019M11' AS month, _2019M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2019M12' AS month, _2019M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2020M01' AS month, _2020M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2020M02' AS month, _2020M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2020M03' AS month, _2020M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2020M04' AS month, _2020M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2020M05' AS month, _2020M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2020M06' AS month, _2020M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2020M07' AS month, _2020M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2020M08' AS month, _2020M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2020M09' AS month, _2020M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2020M10' AS month, _2020M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2020M11' AS month, _2020M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2020M12' AS month, _2020M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2021M01' AS month, _2021M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2021M02' AS month, _2021M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2021M03' AS month, _2021M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2021M04' AS month, _2021M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2021M05' AS month, _2021M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2021M06' AS month, _2021M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2021M07' AS month, _2021M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2021M08' AS month, _2021M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2021M09' AS month, _2021M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2021M10' AS month, _2021M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2021M11' AS month, _2021M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2021M12' AS month, _2021M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2022M01' AS month, _2022M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2022M02' AS month, _2022M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2022M03' AS month, _2022M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2022M04' AS month, _2022M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2022M05' AS month, _2022M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2022M06' AS month, _2022M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2022M07' AS month, _2022M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2022M08' AS month, _2022M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2022M09' AS month, _2022M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2022M10' AS month, _2022M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2022M11' AS month, _2022M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2022M12' AS month, _2022M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2023M01' AS month, _2023M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2023M02' AS month, _2023M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2023M03' AS month, _2023M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2023M04' AS month, _2023M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2023M05' AS month, _2023M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2023M06' AS month, _2023M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2023M07' AS month, _2023M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2023M08' AS month, _2023M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2023M09' AS month, _2023M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2023M10' AS month, _2023M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2023M11' AS month, _2023M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2023M12' AS month, _2023M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2024M01' AS month, _2024M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2024M02' AS month, _2024M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2024M03' AS month, _2024M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2024M04' AS month, _2024M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2024M05' AS month, _2024M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2024M06' AS month, _2024M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2024M07' AS month, _2024M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2024M08' AS month, _2024M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2024M09' AS month, _2024M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2024M10' AS month, _2024M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2024M11' AS month, _2024M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2024M12' AS month, _2024M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2025M01' AS month, _2025M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2025M02' AS month, _2025M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2025M03' AS month, _2025M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2025M04' AS month, _2025M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2025M05' AS month, _2025M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2025M06' AS month, _2025M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2025M07' AS month, _2025M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2025M08' AS month, _2025M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2025M09' AS month, _2025M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2025M10' AS month, _2025M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2025M11' AS month, _2025M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2025M12' AS month, _2025M12 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2026M01' AS month, _2026M01 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2026M02' AS month, _2026M02 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2026M03' AS month, _2026M03 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2026M04' AS month, _2026M04 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2026M05' AS month, _2026M05 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2026M06' AS month, _2026M06 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2026M07' AS month, _2026M07 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2026M08' AS month, _2026M08 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2026M09' AS month, _2026M09 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2026M10' AS month, _2026M10 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin' UNION ALL SELECT '2026M11' AS month, _2026M11 AS n FROM BIL51 WHERE column_1 = 'I alt' AND column_2 = 'Benzin') b ON b.month = e.month WHERE e.n > b.n ORDER BY e.month LIMIT 1",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 65,
+  "db_id": "titanic",
+  "question": "How many passengers survived?",
+  "evidence": "Passenger list of the Titanic (1912): 1,309 passengers, no crew. survived: 1 survived, 0 died. pclass: ticket class, 1 (first) to 3 (third). embarked: where the passenger boarded, C = Cherbourg, Q = Queenstown, S = Southampton. sibsp: number of siblings and spouses on board; parch: number of parents and children on board. fare in British pounds. age in years, with fractions for babies, empty when unknown. boat: the lifeboat, for those who got into one; body: body identification number, for victims whose body was recovered.",
+  "SQL": "SELECT COUNT(*) FROM titanic3 WHERE survived = 1",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 66,
+  "db_id": "titanic",
+  "question": "How many passengers boarded in Queenstown?",
+  "evidence": "Passenger list of the Titanic (1912): 1,309 passengers, no crew. survived: 1 survived, 0 died. pclass: ticket class, 1 (first) to 3 (third). embarked: where the passenger boarded, C = Cherbourg, Q = Queenstown, S = Southampton. sibsp: number of siblings and spouses on board; parch: number of parents and children on board. fare in British pounds. age in years, with fractions for babies, empty when unknown. boat: the lifeboat, for those who got into one; body: body identification number, for victims whose body was recovered.",
+  "SQL": "SELECT COUNT(*) FROM titanic3 WHERE embarked = 'Q'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 67,
+  "db_id": "titanic",
+  "question": "How many first-class passengers were there?",
+  "evidence": "Passenger list of the Titanic (1912): 1,309 passengers, no crew. survived: 1 survived, 0 died. pclass: ticket class, 1 (first) to 3 (third). embarked: where the passenger boarded, C = Cherbourg, Q = Queenstown, S = Southampton. sibsp: number of siblings and spouses on board; parch: number of parents and children on board. fare in British pounds. age in years, with fractions for babies, empty when unknown. boat: the lifeboat, for those who got into one; body: body identification number, for victims whose body was recovered.",
+  "SQL": "SELECT COUNT(*) FROM titanic3 WHERE pclass = 1",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 68,
+  "db_id": "titanic",
+  "question": "What was the highest fare paid?",
+  "evidence": "Passenger list of the Titanic (1912): 1,309 passengers, no crew. survived: 1 survived, 0 died. pclass: ticket class, 1 (first) to 3 (third). embarked: where the passenger boarded, C = Cherbourg, Q = Queenstown, S = Southampton. sibsp: number of siblings and spouses on board; parch: number of parents and children on board. fare in British pounds. age in years, with fractions for babies, empty when unknown. boat: the lifeboat, for those who got into one; body: body identification number, for victims whose body was recovered.",
+  "SQL": "SELECT MAX(fare) FROM titanic3",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 69,
+  "db_id": "titanic",
+  "question": "For how many passengers is the age unknown?",
+  "evidence": "Passenger list of the Titanic (1912): 1,309 passengers, no crew. survived: 1 survived, 0 died. pclass: ticket class, 1 (first) to 3 (third). embarked: where the passenger boarded, C = Cherbourg, Q = Queenstown, S = Southampton. sibsp: number of siblings and spouses on board; parch: number of parents and children on board. fare in British pounds. age in years, with fractions for babies, empty when unknown. boat: the lifeboat, for those who got into one; body: body identification number, for victims whose body was recovered.",
+  "SQL": "SELECT COUNT(*) FROM titanic3 WHERE age IS NULL",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 70,
+  "db_id": "titanic",
+  "question": "What percentage of female passengers survived? Round to one decimal.",
+  "evidence": "Passenger list of the Titanic (1912): 1,309 passengers, no crew. survived: 1 survived, 0 died. pclass: ticket class, 1 (first) to 3 (third). embarked: where the passenger boarded, C = Cherbourg, Q = Queenstown, S = Southampton. sibsp: number of siblings and spouses on board; parch: number of parents and children on board. fare in British pounds. age in years, with fractions for babies, empty when unknown. boat: the lifeboat, for those who got into one; body: body identification number, for victims whose body was recovered.",
+  "SQL": "SELECT ROUND(100.0 * SUM(survived) / COUNT(*), 1) FROM titanic3 WHERE sex = 'female'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 71,
+  "db_id": "titanic",
+  "question": "How many children under 10 survived?",
+  "evidence": "Passenger list of the Titanic (1912): 1,309 passengers, no crew. survived: 1 survived, 0 died. pclass: ticket class, 1 (first) to 3 (third). embarked: where the passenger boarded, C = Cherbourg, Q = Queenstown, S = Southampton. sibsp: number of siblings and spouses on board; parch: number of parents and children on board. fare in British pounds. age in years, with fractions for babies, empty when unknown. boat: the lifeboat, for those who got into one; body: body identification number, for victims whose body was recovered.",
+  "SQL": "SELECT COUNT(*) FROM titanic3 WHERE age < 10 AND survived = 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 72,
+  "db_id": "titanic",
+  "question": "How many passengers travelled without any siblings, spouse, parents or children on board?",
+  "evidence": "Passenger list of the Titanic (1912): 1,309 passengers, no crew. survived: 1 survived, 0 died. pclass: ticket class, 1 (first) to 3 (third). embarked: where the passenger boarded, C = Cherbourg, Q = Queenstown, S = Southampton. sibsp: number of siblings and spouses on board; parch: number of parents and children on board. fare in British pounds. age in years, with fractions for babies, empty when unknown. boat: the lifeboat, for those who got into one; body: body identification number, for victims whose body was recovered.",
+  "SQL": "SELECT COUNT(*) FROM titanic3 WHERE sibsp = 0 AND parch = 0",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 73,
+  "db_id": "titanic",
+  "question": "What was the survival rate in third class, in percent? Round to one decimal.",
+  "evidence": "Passenger list of the Titanic (1912): 1,309 passengers, no crew. survived: 1 survived, 0 died. pclass: ticket class, 1 (first) to 3 (third). embarked: where the passenger boarded, C = Cherbourg, Q = Queenstown, S = Southampton. sibsp: number of siblings and spouses on board; parch: number of parents and children on board. fare in British pounds. age in years, with fractions for babies, empty when unknown. boat: the lifeboat, for those who got into one; body: body identification number, for victims whose body was recovered.",
+  "SQL": "SELECT ROUND(100.0 * SUM(survived) / COUNT(*), 1) FROM titanic3 WHERE pclass = 3",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 74,
+  "db_id": "titanic",
+  "question": "What was the average fare in second class? Round to two decimals.",
+  "evidence": "Passenger list of the Titanic (1912): 1,309 passengers, no crew. survived: 1 survived, 0 died. pclass: ticket class, 1 (first) to 3 (third). embarked: where the passenger boarded, C = Cherbourg, Q = Queenstown, S = Southampton. sibsp: number of siblings and spouses on board; parch: number of parents and children on board. fare in British pounds. age in years, with fractions for babies, empty when unknown. boat: the lifeboat, for those who got into one; body: body identification number, for victims whose body was recovered.",
+  "SQL": "SELECT ROUND(AVG(fare), 2) FROM titanic3 WHERE pclass = 2",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 75,
+  "db_id": "titanic",
+  "question": "For how many victims was the body recovered?",
+  "evidence": "Passenger list of the Titanic (1912): 1,309 passengers, no crew. survived: 1 survived, 0 died. pclass: ticket class, 1 (first) to 3 (third). embarked: where the passenger boarded, C = Cherbourg, Q = Queenstown, S = Southampton. sibsp: number of siblings and spouses on board; parch: number of parents and children on board. fare in British pounds. age in years, with fractions for babies, empty when unknown. boat: the lifeboat, for those who got into one; body: body identification number, for victims whose body was recovered.",
+  "SQL": "SELECT COUNT(*) FROM titanic3 WHERE body IS NOT NULL",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 76,
+  "db_id": "titanic",
+  "question": "How many passengers had at least three parents or children on board with them?",
+  "evidence": "Passenger list of the Titanic (1912): 1,309 passengers, no crew. survived: 1 survived, 0 died. pclass: ticket class, 1 (first) to 3 (third). embarked: where the passenger boarded, C = Cherbourg, Q = Queenstown, S = Southampton. sibsp: number of siblings and spouses on board; parch: number of parents and children on board. fare in British pounds. age in years, with fractions for babies, empty when unknown. boat: the lifeboat, for those who got into one; body: body identification number, for victims whose body was recovered.",
+  "SQL": "SELECT COUNT(*) FROM titanic3 WHERE parch >= 3",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 77,
+  "db_id": "titanic",
+  "question": "Among male passengers, which class had the highest survival rate?",
+  "evidence": "Passenger list of the Titanic (1912): 1,309 passengers, no crew. survived: 1 survived, 0 died. pclass: ticket class, 1 (first) to 3 (third). embarked: where the passenger boarded, C = Cherbourg, Q = Queenstown, S = Southampton. sibsp: number of siblings and spouses on board; parch: number of parents and children on board. fare in British pounds. age in years, with fractions for babies, empty when unknown. boat: the lifeboat, for those who got into one; body: body identification number, for victims whose body was recovered.",
+  "SQL": "SELECT pclass FROM titanic3 WHERE sex = 'male' GROUP BY pclass ORDER BY AVG(survived) DESC LIMIT 1",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 78,
+  "db_id": "titanic",
+  "question": "What share of the passengers who boarded in Cherbourg survived, in percent? Round to one decimal.",
+  "evidence": "Passenger list of the Titanic (1912): 1,309 passengers, no crew. survived: 1 survived, 0 died. pclass: ticket class, 1 (first) to 3 (third). embarked: where the passenger boarded, C = Cherbourg, Q = Queenstown, S = Southampton. sibsp: number of siblings and spouses on board; parch: number of parents and children on board. fare in British pounds. age in years, with fractions for babies, empty when unknown. boat: the lifeboat, for those who got into one; body: body identification number, for victims whose body was recovered.",
+  "SQL": "SELECT ROUND(100.0 * SUM(survived) / COUNT(*), 1) FROM titanic3 WHERE embarked = 'C'",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 79,
+  "db_id": "titanic",
+  "question": "How much older, on average, were the passengers who died than those who survived, counting only passengers with a known age? Round to two decimals.",
+  "evidence": "Passenger list of the Titanic (1912): 1,309 passengers, no crew. survived: 1 survived, 0 died. pclass: ticket class, 1 (first) to 3 (third). embarked: where the passenger boarded, C = Cherbourg, Q = Queenstown, S = Southampton. sibsp: number of siblings and spouses on board; parch: number of parents and children on board. fare in British pounds. age in years, with fractions for babies, empty when unknown. boat: the lifeboat, for those who got into one; body: body identification number, for victims whose body was recovered.",
+  "SQL": "SELECT ROUND((SELECT AVG(age) FROM titanic3 WHERE survived = 0) - (SELECT AVG(age) FROM titanic3 WHERE survived = 1), 2)",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 80,
+  "db_id": "titanic",
+  "question": "What was the survival rate of third-class children under 12, in percent? Round to one decimal.",
+  "evidence": "Passenger list of the Titanic (1912): 1,309 passengers, no crew. survived: 1 survived, 0 died. pclass: ticket class, 1 (first) to 3 (third). embarked: where the passenger boarded, C = Cherbourg, Q = Queenstown, S = Southampton. sibsp: number of siblings and spouses on board; parch: number of parents and children on board. fare in British pounds. age in years, with fractions for babies, empty when unknown. boat: the lifeboat, for those who got into one; body: body identification number, for victims whose body was recovered.",
+  "SQL": "SELECT ROUND(100.0 * SUM(survived) / COUNT(*), 1) FROM titanic3 WHERE pclass = 3 AND age < 12",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 81,
+  "db_id": "power_plants",
+  "question": "How many power plants in Denmark are in the database?",
+  "evidence": "Global Power Plant Database (World Resources Institute, version 1.3): one row per power plant, data up to 2019. country is the ISO 3-letter code (e.g. FIN for Finland), country_long the name. capacity_mw is in megawatts (1 GW = 1,000 MW). primary_fuel is the main fuel. generation_gwh_2013 ... generation_gwh_2019 are reported yearly generation in gigawatt-hours, empty when not reported; estimated_generation_gwh_* are model estimates. commissioning_year is the year the plant started operating, with decimals for plants built in stages, and empty for about half of them.",
+  "SQL": "SELECT COUNT(*) FROM global_power_plant_database WHERE country = 'DNK'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 82,
+  "db_id": "power_plants",
+  "question": "What is the largest power plant in the world by capacity?",
+  "evidence": "Global Power Plant Database (World Resources Institute, version 1.3): one row per power plant, data up to 2019. country is the ISO 3-letter code (e.g. FIN for Finland), country_long the name. capacity_mw is in megawatts (1 GW = 1,000 MW). primary_fuel is the main fuel. generation_gwh_2013 ... generation_gwh_2019 are reported yearly generation in gigawatt-hours, empty when not reported; estimated_generation_gwh_* are model estimates. commissioning_year is the year the plant started operating, with decimals for plants built in stages, and empty for about half of them.",
+  "SQL": "SELECT name FROM global_power_plant_database ORDER BY capacity_mw DESC LIMIT 1",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 83,
+  "db_id": "power_plants",
+  "question": "What is the total capacity of nuclear power plants in France, in MW?",
+  "evidence": "Global Power Plant Database (World Resources Institute, version 1.3): one row per power plant, data up to 2019. country is the ISO 3-letter code (e.g. FIN for Finland), country_long the name. capacity_mw is in megawatts (1 GW = 1,000 MW). primary_fuel is the main fuel. generation_gwh_2013 ... generation_gwh_2019 are reported yearly generation in gigawatt-hours, empty when not reported; estimated_generation_gwh_* are model estimates. commissioning_year is the year the plant started operating, with decimals for plants built in stages, and empty for about half of them.",
+  "SQL": "SELECT SUM(capacity_mw) FROM global_power_plant_database WHERE country = 'FRA' AND primary_fuel = 'Nuclear'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 84,
+  "db_id": "power_plants",
+  "question": "How many solar power plants in Germany are listed?",
+  "evidence": "Global Power Plant Database (World Resources Institute, version 1.3): one row per power plant, data up to 2019. country is the ISO 3-letter code (e.g. FIN for Finland), country_long the name. capacity_mw is in megawatts (1 GW = 1,000 MW). primary_fuel is the main fuel. generation_gwh_2013 ... generation_gwh_2019 are reported yearly generation in gigawatt-hours, empty when not reported; estimated_generation_gwh_* are model estimates. commissioning_year is the year the plant started operating, with decimals for plants built in stages, and empty for about half of them.",
+  "SQL": "SELECT COUNT(*) FROM global_power_plant_database WHERE country = 'DEU' AND primary_fuel = 'Solar'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 85,
+  "db_id": "power_plants",
+  "question": "How many nuclear power plants are there in the United States?",
+  "evidence": "Global Power Plant Database (World Resources Institute, version 1.3): one row per power plant, data up to 2019. country is the ISO 3-letter code (e.g. FIN for Finland), country_long the name. capacity_mw is in megawatts (1 GW = 1,000 MW). primary_fuel is the main fuel. generation_gwh_2013 ... generation_gwh_2019 are reported yearly generation in gigawatt-hours, empty when not reported; estimated_generation_gwh_* are model estimates. commissioning_year is the year the plant started operating, with decimals for plants built in stages, and empty for about half of them.",
+  "SQL": "SELECT COUNT(*) FROM global_power_plant_database WHERE country = 'USA' AND primary_fuel = 'Nuclear'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 86,
+  "db_id": "power_plants",
+  "question": "Which country has the most wind power capacity?",
+  "evidence": "Global Power Plant Database (World Resources Institute, version 1.3): one row per power plant, data up to 2019. country is the ISO 3-letter code (e.g. FIN for Finland), country_long the name. capacity_mw is in megawatts (1 GW = 1,000 MW). primary_fuel is the main fuel. generation_gwh_2013 ... generation_gwh_2019 are reported yearly generation in gigawatt-hours, empty when not reported; estimated_generation_gwh_* are model estimates. commissioning_year is the year the plant started operating, with decimals for plants built in stages, and empty for about half of them.",
+  "SQL": "SELECT country_long FROM global_power_plant_database WHERE primary_fuel = 'Wind' GROUP BY country_long ORDER BY SUM(capacity_mw) DESC LIMIT 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 87,
+  "db_id": "power_plants",
+  "question": "What is the total capacity of all coal power plants in the world, in gigawatts? Round to one decimal.",
+  "evidence": "Global Power Plant Database (World Resources Institute, version 1.3): one row per power plant, data up to 2019. country is the ISO 3-letter code (e.g. FIN for Finland), country_long the name. capacity_mw is in megawatts (1 GW = 1,000 MW). primary_fuel is the main fuel. generation_gwh_2013 ... generation_gwh_2019 are reported yearly generation in gigawatt-hours, empty when not reported; estimated_generation_gwh_* are model estimates. commissioning_year is the year the plant started operating, with decimals for plants built in stages, and empty for about half of them.",
+  "SQL": "SELECT ROUND(SUM(capacity_mw) / 1000, 1) FROM global_power_plant_database WHERE primary_fuel = 'Coal'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 88,
+  "db_id": "power_plants",
+  "question": "How many power plants were commissioned in 2015 or later?",
+  "evidence": "Global Power Plant Database (World Resources Institute, version 1.3): one row per power plant, data up to 2019. country is the ISO 3-letter code (e.g. FIN for Finland), country_long the name. capacity_mw is in megawatts (1 GW = 1,000 MW). primary_fuel is the main fuel. generation_gwh_2013 ... generation_gwh_2019 are reported yearly generation in gigawatt-hours, empty when not reported; estimated_generation_gwh_* are model estimates. commissioning_year is the year the plant started operating, with decimals for plants built in stages, and empty for about half of them.",
+  "SQL": "SELECT COUNT(*) FROM global_power_plant_database WHERE commissioning_year >= 2015",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 89,
+  "db_id": "power_plants",
+  "question": "What percentage of the total capacity in the database is hydro? Round to one decimal.",
+  "evidence": "Global Power Plant Database (World Resources Institute, version 1.3): one row per power plant, data up to 2019. country is the ISO 3-letter code (e.g. FIN for Finland), country_long the name. capacity_mw is in megawatts (1 GW = 1,000 MW). primary_fuel is the main fuel. generation_gwh_2013 ... generation_gwh_2019 are reported yearly generation in gigawatt-hours, empty when not reported; estimated_generation_gwh_* are model estimates. commissioning_year is the year the plant started operating, with decimals for plants built in stages, and empty for about half of them.",
+  "SQL": "SELECT ROUND(100.0 * SUM(CASE WHEN primary_fuel = 'Hydro' THEN capacity_mw ELSE 0 END) / SUM(capacity_mw), 1) FROM global_power_plant_database",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 90,
+  "db_id": "power_plants",
+  "question": "What is the average capacity of wind farms in the United Kingdom, in MW? Round to one decimal.",
+  "evidence": "Global Power Plant Database (World Resources Institute, version 1.3): one row per power plant, data up to 2019. country is the ISO 3-letter code (e.g. FIN for Finland), country_long the name. capacity_mw is in megawatts (1 GW = 1,000 MW). primary_fuel is the main fuel. generation_gwh_2013 ... generation_gwh_2019 are reported yearly generation in gigawatt-hours, empty when not reported; estimated_generation_gwh_* are model estimates. commissioning_year is the year the plant started operating, with decimals for plants built in stages, and empty for about half of them.",
+  "SQL": "SELECT ROUND(AVG(capacity_mw), 1) FROM global_power_plant_database WHERE country = 'GBR' AND primary_fuel = 'Wind'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 91,
+  "db_id": "power_plants",
+  "question": "What is the capacity of the largest power plant in Denmark, in MW?",
+  "evidence": "Global Power Plant Database (World Resources Institute, version 1.3): one row per power plant, data up to 2019. country is the ISO 3-letter code (e.g. FIN for Finland), country_long the name. capacity_mw is in megawatts (1 GW = 1,000 MW). primary_fuel is the main fuel. generation_gwh_2013 ... generation_gwh_2019 are reported yearly generation in gigawatt-hours, empty when not reported; estimated_generation_gwh_* are model estimates. commissioning_year is the year the plant started operating, with decimals for plants built in stages, and empty for about half of them.",
+  "SQL": "SELECT MAX(capacity_mw) FROM global_power_plant_database WHERE country = 'DNK'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 92,
+  "db_id": "power_plants",
+  "question": "Which country has the most power plants of 1,000 MW or more?",
+  "evidence": "Global Power Plant Database (World Resources Institute, version 1.3): one row per power plant, data up to 2019. country is the ISO 3-letter code (e.g. FIN for Finland), country_long the name. capacity_mw is in megawatts (1 GW = 1,000 MW). primary_fuel is the main fuel. generation_gwh_2013 ... generation_gwh_2019 are reported yearly generation in gigawatt-hours, empty when not reported; estimated_generation_gwh_* are model estimates. commissioning_year is the year the plant started operating, with decimals for plants built in stages, and empty for about half of them.",
+  "SQL": "SELECT country_long FROM global_power_plant_database WHERE capacity_mw >= 1000 GROUP BY country_long ORDER BY COUNT(*) DESC LIMIT 1",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 93,
+  "db_id": "power_plants",
+  "question": "Among countries with at least 10,000 MW of capacity in total, which has the highest share of wind and solar capacity?",
+  "evidence": "Global Power Plant Database (World Resources Institute, version 1.3): one row per power plant, data up to 2019. country is the ISO 3-letter code (e.g. FIN for Finland), country_long the name. capacity_mw is in megawatts (1 GW = 1,000 MW). primary_fuel is the main fuel. generation_gwh_2013 ... generation_gwh_2019 are reported yearly generation in gigawatt-hours, empty when not reported; estimated_generation_gwh_* are model estimates. commissioning_year is the year the plant started operating, with decimals for plants built in stages, and empty for about half of them.",
+  "SQL": "SELECT country_long FROM global_power_plant_database GROUP BY country_long HAVING SUM(capacity_mw) >= 10000 ORDER BY SUM(CASE WHEN primary_fuel IN ('Wind', 'Solar') THEN capacity_mw ELSE 0 END) / SUM(capacity_mw) DESC LIMIT 1",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 94,
+  "db_id": "power_plants",
+  "question": "How much electricity did all US nuclear power plants generate in 2019, in GWh? Round to the nearest whole number.",
+  "evidence": "Global Power Plant Database (World Resources Institute, version 1.3): one row per power plant, data up to 2019. country is the ISO 3-letter code (e.g. FIN for Finland), country_long the name. capacity_mw is in megawatts (1 GW = 1,000 MW). primary_fuel is the main fuel. generation_gwh_2013 ... generation_gwh_2019 are reported yearly generation in gigawatt-hours, empty when not reported; estimated_generation_gwh_* are model estimates. commissioning_year is the year the plant started operating, with decimals for plants built in stages, and empty for about half of them.",
+  "SQL": "SELECT ROUND(SUM(generation_gwh_2019)) FROM global_power_plant_database WHERE country = 'USA' AND primary_fuel = 'Nuclear'",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 95,
+  "db_id": "power_plants",
+  "question": "Which fuel has the largest total capacity among plants commissioned in 2010 or later?",
+  "evidence": "Global Power Plant Database (World Resources Institute, version 1.3): one row per power plant, data up to 2019. country is the ISO 3-letter code (e.g. FIN for Finland), country_long the name. capacity_mw is in megawatts (1 GW = 1,000 MW). primary_fuel is the main fuel. generation_gwh_2013 ... generation_gwh_2019 are reported yearly generation in gigawatt-hours, empty when not reported; estimated_generation_gwh_* are model estimates. commissioning_year is the year the plant started operating, with decimals for plants built in stages, and empty for about half of them.",
+  "SQL": "SELECT primary_fuel FROM global_power_plant_database WHERE commissioning_year >= 2010 GROUP BY primary_fuel ORDER BY SUM(capacity_mw) DESC LIMIT 1",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 96,
+  "db_id": "power_plants",
+  "question": "What is the total capacity of gas power plants in India, in GW? Round to one decimal.",
+  "evidence": "Global Power Plant Database (World Resources Institute, version 1.3): one row per power plant, data up to 2019. country is the ISO 3-letter code (e.g. FIN for Finland), country_long the name. capacity_mw is in megawatts (1 GW = 1,000 MW). primary_fuel is the main fuel. generation_gwh_2013 ... generation_gwh_2019 are reported yearly generation in gigawatt-hours, empty when not reported; estimated_generation_gwh_* are model estimates. commissioning_year is the year the plant started operating, with decimals for plants built in stages, and empty for about half of them.",
+  "SQL": "SELECT ROUND(SUM(capacity_mw) / 1000, 1) FROM global_power_plant_database WHERE country = 'IND' AND primary_fuel = 'Gas'",
+  "difficulty": "challenging"
  }
 ]

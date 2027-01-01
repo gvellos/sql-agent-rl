@@ -136,3 +136,32 @@ def test_the_user_can_correct_the_sql(tmp_path, toy_db):
     assert "SELECT / WITH" in q("DELETE FROM customers").json()["error"]
     assert "read-only" in q("WITH x AS (SELECT 1) INSERT INTO customers SELECT * FROM x").json()["error"]
     assert q("SELECT 1", "nope").status_code == 404
+
+
+def test_suggested_notes_include_what_the_import_found(tmp_path, toy_db):
+    c = app(tmp_path, toy_db)
+    table = "Sales by region, 2025\nregion;amount\n" + "".join(f"Region {r};{100 + r}\n" for r in range(3)) \
+        + "".join(f"Town {t};{t}\n" for t in range(20)) + "Total;999\n"
+    c.put("/api/databases/sales/files/sales.csv", content=table)
+    text = c.get("/api/databases/sales/suggested-notes").json()["text"]
+    assert text.splitlines()[0] == "sales: skipped 1 line above the header: 'Sales by region, 2025'."
+    assert "sales.region: 'Total' holds the total of the other rows" in text
+    assert "the 3 values starting with 'Region'" in text
+    # the same table again from a file without a title: the old finding goes
+    c.put("/api/databases/sales/files/sales.csv", content="region;amount\nA;1\nB;2\n")
+    assert "skipped" not in c.get("/api/databases/sales/suggested-notes").json()["text"]
+    assert c.get("/api/databases/shop/suggested-notes").status_code == 200
+
+
+def test_excel_upload_through_the_app(tmp_path, toy_db):
+    openpyxl = pytest.importorskip("openpyxl")
+    import io
+    book = openpyxl.Workbook()
+    book.active.append(["name", "amount"])
+    book.active.append(["Ada", 3])
+    data = io.BytesIO()
+    book.save(data)
+    c = app(tmp_path, toy_db)
+    r = c.put("/api/databases/budget/files/budget.xlsx", content=data.getvalue())
+    assert r.status_code == 200, r.text
+    assert "1 rows, 2 columns" in r.json()["notes"][0]

@@ -6,6 +6,8 @@ changing what the data means:
   - decimal commas ("1.234,50") are understood when the whole column is written that way
   - dates become YYYY-MM-DD, the only form SQLite's date functions read; when a column fits both
     day-first and month-first (03/04/2025), it is left as it is and reported, never guessed
+  - spreadsheets laid out for reading, as statistics offices publish them: title lines above the
+    header are skipped (and reported), and a row label written once for a group of rows is repeated
 Everything that was changed or left open is returned as a note for the user.
 """
 
@@ -13,8 +15,10 @@ from __future__ import annotations
 
 import csv
 import io
+import itertools
 import re
 import sqlite3
+from collections import Counter
 from collections.abc import Iterable, Iterator
 from datetime import date, datetime, time
 from pathlib import Path
@@ -34,7 +38,8 @@ COMMA_DECIMAL = re.compile(r"[+-]?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?\Z")      # 1.23
 COMMA_THOUSANDS = re.compile(r"[+-]?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?\Z")    # 1,234.50
 DOT_THOUSANDS = re.compile(r"[+-]?[1-9]\d{0,2}\.\d{3}\Z")                  # 1.234: either way
 WITH_UNIT = re.compile(r"[^\d\s+-]{0,4}\s?[+-]?\d[\d.,]*\s?[^\d\s]{0,4}\Z")  # $1,200  45%  300 kr.
-MISSING = {"na", "n/a", "nan", "null", "none", "-", "--", "?"}
+MISSING = {"na", "n/a", "nan", "null", "none", "-", "--", "?", "..", "...", "…", ":"}   # ".." Statistics Denmark, ":" Eurostat
+HEADER_SEARCH_ROWS = 30   # title lines above the header are looked for in this many rows
 DATE_FORMATS = {"day first": ("%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y"), "month first": ("%m/%d/%Y", "%m-%d-%Y"),
                 "year first": ("%Y/%m/%d", "%Y.%m.%d")}
 
@@ -135,15 +140,50 @@ def convert_column(name: str, values: list[str | None]) -> tuple[str, list[Any],
     return "TEXT", values, None
 
 
+def width(row: list[str | None]) -> int:
+    return max((i + 1 for i, v in enumerate(row) if v is not None), default=0)
+
+
+def find_header(rows: Iterator[list[str | None]]) -> tuple[list[str | None] | None, list[str], Iterator]:
+    """(header, title lines above it, the rows after it). The header is the first row at least half as wide
+    as the widest of the first rows: a title such as 'Population by region, 1 January' fills one cell."""
+    first = [r for _, r in zip(range(HEADER_SEARCH_ROWS), rows)]
+    filled = [r for r in first if width(r)]
+    if not filled:
+        return None, [], iter(())
+    widest = max(width(r) for r in filled)
+    enough = widest if widest <= 2 else max(2, (widest + 1) // 2)
+    at = next(i for i, r in enumerate(first) if width(r) >= enough)
+    titles = [" ".join(v for v in r if v) for r in first[:at] if width(r)]
+    return first[at], titles, itertools.chain(first[at + 1:], rows)
+
+
+def fill_down(header: list[str | None], rows: Iterator[list[str | None]]) -> tuple[Iterator, int]:
+    """In a layout such as | Region | Sex | 2024 | 2025 |, the leading columns without a name hold row
+    labels, written once per group of rows. Repeat each label down its group. Returns (rows, columns filled)."""
+    labels = next((i for i, h in enumerate(header) if h is not None), 0)
+    if labels == 0 or labels == len(header):
+        return rows, 0
+
+    def filled() -> Iterator[list[str | None]]:
+        above: list[str | None] = [None] * labels
+        for row in rows:
+            if any(v is not None for v in row[labels:]):
+                row = [v if v is not None else above[i] for i, v in enumerate(row[:labels])] + list(row[labels:])
+                above = row[:labels]
+            yield row
+    return filled(), labels
+
+
 def write_table(conn: sqlite3.Connection, table: str, rows: Iterator[list[str | None]], source: str) -> list[str]:
-    """Create (or replace) `table` from rows, the first being the header. Returns notes."""
-    header = next(rows, None)
-    while header is not None and not any(header):   # blank lines above the header
-        header = next(rows, None)
+    """Create (or replace) `table` from rows, the first filled one being the header unless title lines
+    come first (see find_header). Returns notes."""
+    header, titles, rows = find_header(rows)
     if header is None:
         raise ImportFileError(f"{source} is empty.")
     while header and not header[-1]:                # trailing separators
         header = header[:-1]
+    rows, labels = fill_down(header, rows)
     if len(header) > MAX_COLUMNS:
         raise ImportFileError(f"{source} has {len(header)} columns; the limit is {MAX_COLUMNS}.")
     names = unique([identifier(h or "", f"column_{i}") for i, h in enumerate(header, 1)])
@@ -167,6 +207,12 @@ def write_table(conn: sqlite3.Connection, table: str, rows: Iterator[list[str | 
     conn.execute(f'DROP TABLE IF EXISTS "{table}"')
     conn.execute(f'CREATE TABLE "{table}" (' + ", ".join(f'"{n}" {t}' for n, t in zip(names, types, strict=True)) + ")")
     conn.executemany(f'INSERT INTO "{table}" VALUES ({", ".join("?" * len(names))})', zip(*converted, strict=True))
+    if titles:
+        notes.insert(0, f"{table}: skipped {len(titles)} line{'s' if len(titles) > 1 else ''} above the header: "
+                        + "; ".join(f"'{t[:120]}'" for t in titles) + ".")
+    if labels:
+        notes.append(f"{table}: {', '.join(names[:labels])} had no name and held row labels written once per group; "
+                     "each label was repeated down its group. Rename them in a note, e.g. 'column_1 is the region'.")
     return [f"{table}: {len(columns[0]):,} rows, {len(names)} columns.", *notes]
 
 
@@ -187,11 +233,12 @@ def read_csv(path: Path) -> Iterator[list[str | None]]:
     if "\x00" in text:
         raise ImportFileError(f"{path.name} is not a text file.")
     lines = [ln for ln in text.splitlines()[:50] if ln.strip()]
-    # The separator that splits the first lines most consistently into more than one column.
+    # The separator that splits the most of the first lines into the same number (> 1) of columns; not just
+    # the first line, which may be a title such as "Sales by region, 2025".
     best, best_score = ",", (0, 0)
     for d in (",", ";", "\t", "|"):
-        widths = [len(r) for r in csv.reader(lines, delimiter=d)]
-        if widths and widths[0] > 1 and (score := (widths.count(widths[0]), widths[0])) > best_score:
+        widths = Counter(n for n in (len(r) for r in csv.reader(lines, delimiter=d)) if n > 1)
+        if widths and (score := max((count, n) for n, count in widths.items())) > best_score:
             best, best_score = d, score
     try:
         for row in csv.reader(io.StringIO(text, newline=""), delimiter=best):
@@ -219,9 +266,12 @@ def read_excel(path: Path) -> Iterable[tuple[str, Iterator[list[str | None]]]]:
         from openpyxl import load_workbook
     except ImportError as e:
         raise ImportFileError("Reading Excel files needs openpyxl: pip install openpyxl") from e
+    # opened as a stream: openpyxl refuses a path without .xlsx, such as the app's upload in a temporary file
+    handle = path.open("rb")
     try:
-        book = load_workbook(path, read_only=True, data_only=True)
+        book = load_workbook(handle, read_only=True, data_only=True)
     except Exception as e:
+        handle.close()
         raise ImportFileError(f"{path.name} can't be read as an Excel file.") from e
     try:
         for sheet in book.worksheets:
@@ -231,6 +281,7 @@ def read_excel(path: Path) -> Iterable[tuple[str, Iterator[list[str | None]]]]:
                 yield sheet.title, iter([first, *rows])
     finally:
         book.close()
+        handle.close()
 
 
 def import_file(source: Path, target: Path, filename: str | None = None) -> list[str]:

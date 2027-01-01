@@ -2,6 +2,8 @@
 
     <root>/<db>/<db>.sqlite   built from the files the user added (importer.py)
     <root>/<db>/notes.txt     what the columns and words mean; given to the model as its hint
+    <root>/<db>/found.txt     what importing found that the data no longer shows (title lines above a header),
+                              one line each; offered with the suggested notes (profile.py)
 
 It has the same interface as the other Databases, so the agent does not know the difference. Only
 for a single user on their own machine: the Kubernetes deployment has no workspace.
@@ -21,6 +23,8 @@ from .importer import SQLITE_SUFFIXES, ImportFileError, import_file
 
 DB_ID = re.compile(r"[a-z0-9][a-z0-9_]{0,59}\Z")
 MAX_NOTES_CHARS = 2000
+ROWS = re.compile(r"^[^:]+: [\d,]+ rows, ")
+FOUND = re.compile(r": skipped \d+ lines? above the header|had no name and held row labels")
 
 
 class WorkspaceDatabases:
@@ -55,7 +59,20 @@ class WorkspaceDatabases:
                 notes = import_file(source, new, filename)
                 target.parent.mkdir(exist_ok=True)
                 os.replace(new, target)
+                # what the import found, for the tables this file (re)made; older findings for them go
+                tables = {n.split(":", 1)[0] for n in notes if ROWS.search(n)}
+                f = target.parent / "found.txt"
+                kept = [ln for ln in (f.read_text(encoding="utf-8").splitlines() if f.is_file() else [])
+                        if ln.split(":", 1)[0] not in tables]
+                f.write_text("".join(ln + "\n" for ln in kept + [n for n in notes if FOUND.search(n)]),
+                             encoding="utf-8")
             return notes
+
+    def found(self, db_id: str) -> list[str]:
+        """What importing found that the data no longer shows, such as title lines above a header."""
+        path = self.own().get(db_id)
+        f = path.parent / "found.txt" if path else None
+        return f.read_text(encoding="utf-8").splitlines() if f and f.is_file() else []
 
     def delete(self, db_id: str) -> None:
         with self._lock:

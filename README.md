@@ -17,6 +17,8 @@ own CSV, Excel or SQLite files, and a **Kubernetes** deployment.
 >
 > **In practice:** a single answer is wrong about half the time on this benchmark. The app therefore
 > always shows the SQL, and can ask several times and [show how far the attempts agree](#when-to-trust-it).
+> On 97 questions about public files imported like your own, notes drafted from the data raise Qwen3.5-4B
+> from 67% to 80%, and 85% with the user's own notes added. [Details](#notes-suggested-from-the-data-97-questions)
 
 ## How it works
 
@@ -247,6 +249,7 @@ changed (`--data bird-1106`; 2 reference queries fail and are left out):
 person would ask them (`python scripts/make_realworld.py`, then `--data realworld`):
 Our World in Data CO2 emissions (one table, 79 columns), the Chinook music shop (11 tables) and Danish hourly
 electricity prices for 2024 (Energinet). Each question is ~3 points, so only large differences count.
+(The test has since grown to 97 questions on 7 datasets: [below](#notes-suggested-from-the-data-97-questions).)
 
 | | Exact answer | Right answer, extra columns allowed |
 |---|---|---|
@@ -300,6 +303,45 @@ chose Qwen3-4B. Untrained, in exactly the same setup (tools only, thinking off, 
   evaluation: the same jobs measured the new model in an afternoon. A next training run would start from
   Qwen3.5-4B: [sqrl-4b](https://huggingface.co/feyninc/sqrl-4b), Qwen3.5-4B trained on a larger model's
   episodes and then with RL, reports 64.6% in one attempt and 68.8% with 8 votes (schema in the prompt).
+
+### Notes suggested from the data (97 questions)
+
+Most misses on real files come from things only the data shows: rows that are totals of the others, codes, one
+column per month. So the app now drafts notes from the data itself ([`sql_agent/profile.py`](sql_agent/profile.py),
+the **Suggest from the data** button): values that hold totals or groups, checked against the numbers (a "total"
+row must be larger than the others), code columns that are empty for group rows, the values of short code lists,
+one column per period, numbers kept as text (`'45 år'`), mostly empty columns, and title lines the importer skipped.
+It states only what the data shows; units and the meaning of codes are left for the user to add.
+
+To measure it, the real-world test grew from 34 to **97 questions on 7 datasets**, adding files as people get
+them: Statistics Denmark's population table as exported (CSV, Danish labels, totals mixed in with the rows), its
+new-car registrations as exported (Excel with title lines, labels written once per group, one column per month),
+the Titanic passenger list (codes) and the WRI Global Power Plant Database (country codes, units, one column per
+year). 6 questions are in Danish. Qwen3.5-4B, the app's model, schema shown as in the app, one attempt:
+
+| 97 questions | Exact answer | Extra columns allowed | Statistics Denmark (31 questions) |
+|---|---|---|---|
+| No notes | 67% (65) | 70% (68) | 12 |
+| **Notes suggested from the data** | **80% (78)** | 82% (80) | **20** |
+| Notes written by the data's owner | 77% (75) | 84% (81) | 19 |
+| **Both, as in the app after accepting the suggestions and adding your own** | **85% (82)** | **87% (84)** | **21** |
+
+- **Suggested notes help as much as hand-written ones**: +13 questions over no notes (14 won, 1 lost, p = 0.001);
+  the owner's notes +10 (p = 0.04); the two are level (p = 0.58). They help most where the layout is unusual:
+  the Statistics Denmark files go from 12 to 20 of 31.
+- **Together they do best**: 82 of 97, +17 over no notes (18 won, 1 lost, p < 0.001), and all 12 CO2 questions
+  (the owner's notes add the unit, the suggestions which rows are groups). Over suggested notes alone that is
+  +4 (7 won, 3 lost), too few to be sure (p = 0.34).
+- **What is left**: totals in a second column (the model handles "all areas" but forgets that `KØN` has an
+  "I alt" row too, so it counts everyone twice), running out of turns on the 191-column Excel table, integer
+  division, and units, which only the user can add ("30 billion tonnes" where the column is in million tonnes).
+- **Caveats.** The suggester was written while looking at these files, and its rules were tightened against
+  false alarms on them and on BIRD; the rules are general (totals, groups, codes, periods), but a fresh set of
+  files would be a fairer test. The owner's notes for the four new datasets were written before any model was run
+  on them, and the questions before the suggester existed.
+- **The test found three bugs in the importer**, now fixed: Statistics Denmark's Excel exports were refused (title
+  lines above the header), Excel files could not be uploaded through the app at all (the upload is saved without
+  `.xlsx`, which openpyxl refuses), and a title line with a comma could make a `;`-separated CSV be read with `,`.
 
 ### When to trust it
 
@@ -406,9 +448,11 @@ Next, in this order:
   ([details](#gains-without-training))
 - [x] **2. A fairer test**: the revised BIRD dev set ([54.0%](#on-birds-revised-dev-set)) and 34 questions on
   public data ([65%](#on-public-data-imported-like-your-own-files))
-- [ ] **3. Help the user give context and judge answers**, what decides accuracy on real data: the app suggests
-  notes from the data (rows that look like totals, units), saves corrected SQL as verified examples the model
-  sees next time, and asks a clarifying question when the attempts disagree
+- [ ] **3. Help the user give context and judge answers**, what decides accuracy on real data:
+  - [x] notes suggested from the data: 67% → 80% on 97 questions about public files, 85% with the user's own
+    ([details](#notes-suggested-from-the-data-97-questions))
+  - [ ] save corrected SQL as verified examples the model sees next time
+  - [ ] ask a clarifying question when the attempts disagree
 - [ ] **4. Model registry with a promotion gate**: every new model gets the same evaluation jobs, and replaces
   the served one only if it is significantly better (MLflow), as Qwen3.5-4B replaced our model by hand
 - [ ] **5. Train again, from Qwen3.5-4B** (not grpo-v4 on Qwen3-4B, which a newer untrained model beats):
@@ -446,9 +490,12 @@ make api            # then open http://localhost:8080
 
 1. **Add a file**: drop a CSV, Excel or SQLite file on the page. It is copied into a database in
    `data/workspace/` (not in git). Dates, decimal commas (`1.249,50`) and codes with leading zeros are
-   handled; anything ambiguous, like `03/04/2025` or `1,234`, stays as text, and the page says so.
-2. **Write notes** on what names and codes mean ("amount is in DKK; status 3 = cancelled"). The model
-   gets them with every question.
+   handled; anything ambiguous, like `03/04/2025` or `1,234`, stays as text, and the page says so. Tables
+   laid out for reading, as statistics offices export them (title lines, a label written once per group,
+   `..` for missing), are read too.
+2. **Write notes** on what names and codes mean ("amount is in DKK; status 3 = cancelled"), or click
+   **Suggest from the data** for a draft (totals mixed in with the rows, codes, one column per month) and
+   add what the data can't tell, such as units. The model gets the notes with every question.
 3. **Ask**, with 1, 3 or 5 attempts. The page shows the result, how many attempts agree, and the SQL, which
    you can correct and run again. Results download as CSV.
 

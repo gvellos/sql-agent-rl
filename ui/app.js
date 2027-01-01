@@ -160,6 +160,33 @@ async function saveNotes(db) {
   $("notes-state").textContent = r?.ok ? "Saved" : "Not saved";
 }
 
+// Notes drafted from the data (totals mixed in with rows, codes, one column per period ...), added
+// below the user's own; what the data can't tell, such as units, is left for the user to write.
+$("suggest-notes").addEventListener("click", async () => {
+  const db = $("database").value;
+  const button = $("suggest-notes");
+  button.disabled = true;
+  $("notes-state").textContent = "Looking at the data…";
+  try {
+    const { text } = await getJSON(`api/databases/${encodeURIComponent(db)}/suggested-notes`);
+    if ($("database").value !== db) return;
+    const have = new Set($("notes").value.split("\n").map((l) => l.trim()));
+    const add = text.split("\n").filter((l) => l.trim() && !have.has(l.trim()));
+    if (!add.length) {
+      $("notes-state").textContent = "Nothing new to suggest.";
+      return;
+    }
+    $("notes").value = [$("notes").value.trim(), ...add].filter(Boolean).join("\n").slice(0, 2000);
+    await saveNotes(db);
+    $("notes-state").textContent = `Added ${add.length} note${add.length === 1 ? "" : "s"} from the data. ` +
+      "Check them, and add what the data can't tell: units, what codes mean.";
+  } catch (err) {
+    $("notes-state").textContent = `Couldn't suggest notes: ${err.message}`;
+  } finally {
+    button.disabled = false;
+  }
+});
+
 $("delete-db").addEventListener("click", async () => {
   const db = $("database").value;
   if (!confirm(`Delete "${db}" from this app? Your original files are not touched.`)) return;

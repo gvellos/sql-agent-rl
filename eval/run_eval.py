@@ -41,6 +41,8 @@ DATASETS = {
     # public data imported like a user's own files, no hints (scripts/make_realworld.py)
     "realworld": ("data/realworld/questions.json", "data/realworld/databases"),
     "realworld-notes": ("data/realworld/questions_notes.json", "data/realworld/databases"),   # + the owner's notes
+    "realworld-autonotes": ("data/realworld/questions_autonotes.json", "data/realworld/databases"),   # + notes suggested from the data
+    "realworld-bothnotes": ("data/realworld/questions_bothnotes.json", "data/realworld/databases"),   # + both
     "bird-1106": ("data/bird/dev_20251106/dev.json", "data/bird/dev/dev_databases"),
 }
 
