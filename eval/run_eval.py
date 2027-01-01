@@ -40,6 +40,7 @@ DATASETS = {
     # BIRD's revised dev set (2025-11-06): same databases, corrected questions, hints and SQL
     # public data imported like a user's own files, no hints (scripts/make_realworld.py)
     "realworld": ("data/realworld/questions.json", "data/realworld/databases"),
+    "realworld-notes": ("data/realworld/questions_notes.json", "data/realworld/databases"),   # + the owner's notes
     "bird-1106": ("data/bird/dev_20251106/dev.json", "data/bird/dev/dev_databases"),
 }
 

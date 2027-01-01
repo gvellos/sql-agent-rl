@@ -11,6 +11,10 @@ own CSV, Excel or SQLite files, and a **Kubernetes** deployment.
 > **Without more training:** showing the model every table from the start and voting over 5 attempts
 > raises it to **56.0%**, level with the 32B thinking at length (54.3%, p = 0.18). [Details](#gains-without-training)
 >
+> **A newer base model did better, untrained:** Qwen3.5-4B (March 2026) gets 55.3% in the same setup and 58.3%
+> with the schema shown, in one attempt, ahead of everything trained here. **The app therefore uses it.**
+> [Details](#a-newer-base-model-qwen35-4b)
+>
 > **In practice:** a single answer is wrong about half the time on this benchmark. The app therefore
 > always shows the SQL, and can ask several times and [show how far the attempts agree](#when-to-trust-it).
 
@@ -45,7 +49,11 @@ The **same environment, tools and turn limit** are used for baselines, evaluatio
 | **Qwen3-4B + GRPO (grpo-v3, step 110)** | **46.9% ± 2.5** | 55.1% / 36.0% / 29.0% | 88% | 6.0 | 639 |
 | grpo-v3, step 130 | 46.3% | 55.2% / 33.6% / 29.7% | | | |
 | grpo-v3, step 170 (last) | 46.3% | 54.8% / 33.6% / 32.4% | | | |
+| *For reference: Qwen3.5-4B, untrained (newer base model, March 2026)* | *55.3% ± 2.5* | *63.2% / 44.0% / 41.0%* | *81%* | *6.7* | *600* |
 
+- **A newer base model scores higher without training.** Qwen3.5-4B came out after this training and the app
+  now uses it ([details](#a-newer-base-model-qwen35-4b)); the rows above measure what training adds to the
+  same base model.
 - **+15.5 points.** Paired with the untrained model, step 110 fixes 314 questions and breaks 77 (sign test p ≈ 10⁻³⁴).
 - **About one point of that is selection.** Step 110 was chosen on 200 of these questions. On the other
   1,333 it scores 45.9%, against 31.2% untrained (+14.7) and 47.1% for the 32B (p = 0.42).
@@ -255,12 +263,49 @@ electricity prices for 2024 (Energinet). Each question is ~3 points, so only lar
   ("rows without iso_code are regions; co2 is in million tonnes") is exactly what these questions lack.
 - **Agreement means less on unfamiliar data**: 5 of 5 attempts agreed on 76% of the questions but were right
   only 65% of the time (80% on BIRD), because the same misunderstanding repeats in every attempt.
+- **Notes help.** With one short note per dataset, as its owner would write it in the app, the trained model
+  answers 24 instead of 22, and 9 instead of 5 of the 12 CO2 questions ([next section](#a-newer-base-model-qwen35-4b)).
+
+### A newer base model: Qwen3.5-4B
+
+[Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) came out in March 2026 (Apache 2.0), after this project
+chose Qwen3-4B. Untrained, in exactly the same setup (tools only, thinking off, 10 turns; served with vLLM 0.34,
+`--tool-call-parser qwen3_coder --language-model-only`):
+
+| Full BIRD dev (1,533 questions) | Qwen3-4B untrained | Qwen3-4B + our GRPO | **Qwen3.5-4B untrained** |
+|---|---|---|---|
+| looks up the schema itself | 31.4% | 47.9% | **55.3%** |
+| every table shown (`--preload`) | 41.1% | 51.4% | **58.3%** |
+| every table + 5 attempts | | 56.0% | |
+
+- **It beats everything trained here.** +7.4 points over our model (244 questions won, 130 lost, p ≈ 10⁻⁸),
+  +6.9 with the schema shown. With the schema and one attempt it is also ahead of our best setup with
+  5 attempts (58.3% vs 56.0%; 191 vs 155, p = 0.06) at a third of the generated tokens (646 vs 2,047), and ahead
+  of Qwen3-32B thinking (54.3%, p < 0.001). It leads at every difficulty (simple 65.4%, moderate 49.4%,
+  challenging 41.7%, against 58.9%, 40.3% and 38.9%; schema shown).
+- **It barely types in answers**: 2 with the schema shown, against 30 for our trained model.
+- **The real-world questions agree.** With and without one note per dataset, the facts its owner would write in
+  the app's notes (`NOTES` in [`scripts/make_realworld.py`](scripts/make_realworld.py), `--data realworld-notes`),
+  such as "rows with an empty iso_code are regions; co2 is in million tonnes":
+
+  | 34 questions on public data | Exact answer | With the owner's notes |
+  |---|---|---|
+  | Qwen3-4B untrained | 14 | 13 |
+  | Qwen3-4B + our GRPO | 22 | 24 |
+  | **Qwen3.5-4B untrained** | **24** | **28** |
+
+  The notes were written after seeing the failures above, so they flatter a little; and with 34 questions
+  none of these differences is significant on its own (p = 0.3–0.7). They point the same way as BIRD.
+- **What it means:** better base models arrive faster than one GPU can train. What carries over is the
+  evaluation: the same jobs measured the new model in an afternoon. A next training run would start from
+  Qwen3.5-4B: [sqrl-4b](https://huggingface.co/feyninc/sqrl-4b), Qwen3.5-4B trained on a larger model's
+  episodes and then with RL, reports 64.6% in one attempt and 68.8% with 8 votes (schema in the prompt).
 
 ### When to trust it
 
 Ask several times, run every submitted query, and keep the result most attempts agree on
 ([`sql_agent/vote.py`](sql_agent/vote.py)). How many agree says a lot about whether the answer is right.
-Five trained checkpoints voting on the full dev set (`python -m eval.vote_runs`):
+Measured with our trained model. Five trained checkpoints voting on the full dev set (`python -m eval.vote_runs`):
 
 | Checkpoints that agree | Share of questions | Answer is right |
 |---|---|---|
@@ -352,6 +397,8 @@ Done:
 - [x] **GRPO training** on DTU HPC with an own training loop (vLLM rollouts + LoRA on one GPU), ablations
 - [x] **Serving**: agent API with streaming, chat UI, SQL sandbox service, local Kubernetes cluster
 - [x] **Your own data**: CSV / Excel / SQLite import, notes for the model, several attempts with a vote, editable SQL
+- [x] **The best free small model in the app**: Qwen3.5-4B, untrained, beats our trained model
+  ([details](#a-newer-base-model-qwen35-4b))
 
 Next, in this order:
 
@@ -359,16 +406,19 @@ Next, in this order:
   ([details](#gains-without-training))
 - [x] **2. A fairer test**: the revised BIRD dev set ([54.0%](#on-birds-revised-dev-set)) and 34 questions on
   public data ([65%](#on-public-data-imported-like-your-own-files))
-- [ ] **3. Train again (grpo-v4)**: schema shown from the start, a reward that rejects typed-in answers,
-  supervised training on the model's own correct episodes first, then GRPO; checkpoint chosen on
-  held-out training questions
+- [ ] **3. Help the user give context and judge answers**, what decides accuracy on real data: the app suggests
+  notes from the data (rows that look like totals, units), saves corrected SQL as verified examples the model
+  sees next time, and asks a clarifying question when the attempts disagree
 - [ ] **4. Model registry with a promotion gate**: every new model gets the same evaluation jobs, and replaces
-  the served one only if it is significantly better (MLflow)
-- [ ] **5. Small/large router**: answer with the 4B; when its attempts disagree, ask a larger model
-  (picking whichever of the 4B and the thinking 32B is right would reach 63.4%)
-- [ ] **6. Daily use**: saved questions, follow-up questions, simple charts; optionally run on a laptop (GGUF)
-- [ ] **7. Safety**: prompt-injection tests (malicious text in database rows), guardrails
-- [ ] **8. Write-up and demo video**
+  the served one only if it is significantly better (MLflow), as Qwen3.5-4B replaced our model by hand
+- [ ] **5. Train again, from Qwen3.5-4B** (not grpo-v4 on Qwen3-4B, which a newer untrained model beats):
+  supervised training first, then RL with a reward that rejects typed-in answers, aimed at what the base
+  model lacks, such as asking when unsure or data without hints
+- [ ] **6. Small/large router**: answer with the 4B; when its attempts disagree, ask a larger model
+  (with our trained 4B, picking whichever of it and the thinking 32B is right would reach 63.4%)
+- [ ] **7. Daily use**: saved questions, follow-up questions, simple charts; optionally run on a laptop (GGUF)
+- [ ] **8. Safety**: prompt-injection tests (malicious text in database rows), guardrails
+- [ ] **9. Write-up and demo video**
 
 ## Quickstart
 
@@ -404,7 +454,7 @@ make api            # then open http://localhost:8080
 
 Queries are read-only. Your files stay on your machine, but the model sees your question, notes, table
 and column names and the rows it looks up, so **with the model on the HPC, those go there**. This needs
-a running model: see "To use the trained model" below.
+a running model: see "Which model the app uses" below.
 
 ### Agent API
 
@@ -433,13 +483,28 @@ The sandbox only accepts one `SELECT`/`WITH` statement, opens the files read-onl
 perform read operations only (SQLite authorizer: no `PRAGMA` functions, no extensions), and limits
 time per query, SQLite memory, rows returned, SQL length and concurrent queries.
 
-To use the trained model, serve it on DTU HPC and tunnel it to `localhost:8000`:
+#### Which model the app uses
+
+The app uses **Qwen3.5-4B** (Apache 2.0, thinking off), not our own trained model. Released in March 2026,
+after this project chose Qwen3-4B, it matches or beats our GRPO-trained model without any training of ours
+(55.3% against 47.9% on BIRD dev, 58.3% against 51.4% with the schema shown; 24 against 22 of the 34
+real-world questions, 28 against 24 with notes). The app works with any OpenAI-compatible server, so the best free small model can be
+swapped in as new ones appear; the training and evaluation code stay as the record of how to measure that.
+
+Serve it on DTU HPC and tunnel it to `localhost:8000`:
 
 ```bash
 bash scripts/hpc.sh login
-LORA=grpo-v3/adapters/step_110 WALLTIME=08:00 bash scripts/hpc.sh serve   # grpo-v3 + base Qwen3-4B
+bash scripts/hpc.sh serve-app                   # Qwen3.5-4B, first of three GPU queues to start
 bash scripts/hpc.sh race && bash scripts/hpc.sh tunnel
 make api
+```
+
+Our trained model instead (a LoRA adapter on Qwen3-4B, its own server):
+
+```bash
+LORA=grpo-v3-binary/adapters/step_110 WALLTIME=08:00 bash scripts/hpc.sh serve
+SQL_AGENT_MODELS='{"grpo-v3": {"model": "grpo-v3-binary"}}' make api
 ```
 
 ### Kubernetes (local, free: kind in Colima)

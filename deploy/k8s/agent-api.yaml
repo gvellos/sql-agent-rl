@@ -9,10 +9,8 @@ data:
   SQL_AGENT_MAX_TURNS: "10"
   # The models the API offers, all behind the `model` Service (model.yaml).
   SQL_AGENT_MODELS: |
-    {"grpo-v3": {"model": "grpo-v3", "base_url": "http://model:8000/v1",
-                 "description": "Qwen3-4B + GRPO (step 110): 46.9% on BIRD dev"},
-     "qwen3-4b": {"model": "qwen3-4b", "base_url": "http://model:8000/v1",
-                  "description": "Qwen3-4B, untrained: 31.4% on BIRD dev"}}
+    {"qwen3.5-4b": {"model": "qwen3.5-4b", "base_url": "http://model:8000/v1",
+                    "description": "Qwen3.5-4B (open, Apache 2.0), thinking off"}}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -40,7 +38,7 @@ spec:
           ports: [{name: http, containerPort: 8080}]
           envFrom: [{configMapRef: {name: agent-api}}]
           env:
-            - {name: SQL_AGENT_EXAMPLES, value: /data/questions/bird-dev.json:/data/questions/toy.json}
+            - {name: SQL_AGENT_EXAMPLES, value: "/data/questions/bird-dev.json:/data/questions/toy.json"}
           resources:
             requests: {cpu: 100m, memory: 192Mi}
             limits: {cpu: 500m, memory: 512Mi}

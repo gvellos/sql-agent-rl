@@ -39,6 +39,22 @@ SOURCES = {   # database: (url, file name as a user would have it)
     "electricity": (ELSPOT, "Elspotpriser 2024.csv"),   # JSON from the API, saved as the CSV a user would download
 }
 
+# What the owner of each file would write in the app's notes box: facts from the sources' documentation,
+# not hints for particular questions. questions_notes.json gives them as the hint (--data realworld-notes),
+# as the app does with its notes.
+NOTES = {
+    "co2": ("One row per country or region and year. Rows with an empty iso_code are regions and groups "
+            "(World, continents, income groups, international transport), not countries. co2 and the other "
+            "*_co2 columns are in million tonnes, *_per_capita columns in tonnes per person, share_global_* "
+            "in percent of the world total."),
+    "music_store": ("A sample online music shop. Prices and Invoice.Total are in US dollars. "
+                    "Customer.SupportRepId is the EmployeeId of the customer's support rep; "
+                    "Employee.ReportsTo is the EmployeeId of the employee's manager."),
+    "electricity": ("Hourly day-ahead electricity prices for 2024. DK1 is West Denmark, DK2 is East Denmark. "
+                    "SpotPriceDKK is DKK per MWh, SpotPriceEUR is EUR per MWh. HourDK (Danish time) and HourUTC "
+                    "are the start of the hour, as text like 2024-12-12T17:00:00."),
+}
+
 # (database, difficulty, question, reference SQL, its answer when written)
 Q = [
     ('co2', 'simple',
@@ -225,6 +241,8 @@ def main() -> None:
         items.append({"question_id": i, "db_id": db, "question": question, "evidence": "", "SQL": sql,
                       "difficulty": difficulty})
     (OUT / "questions.json").write_text(json.dumps(items, indent=1, ensure_ascii=False) + "\n")
+    with_notes = [{**it, "evidence": NOTES[it["db_id"]]} for it in items]
+    (OUT / "questions_notes.json").write_text(json.dumps(with_notes, indent=1, ensure_ascii=False) + "\n")
     print(f"{len(items)} questions, {changed} with a changed answer -> {OUT / 'questions.json'}")
 
 

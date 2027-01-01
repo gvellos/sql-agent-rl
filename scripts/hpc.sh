@@ -22,11 +22,15 @@
 #   LORA=<run> DATA=bird SAMPLE=200 NO_THINK=1 bash scripts/hpc.sh eval   # score every checkpoint
 #   (STEPS="0 100 200" for some of them; then: python -m eval.report train <run>)
 #   EXTRA="--preload --describe" adds options of eval/run_eval.py (also --attempts 5, --max-turns 15)
+#   Other model families: MODEL=Qwen/Qwen3.5-4B SERVED_NAME=qwen3.5-4b TOOL_PARSER=qwen3_coder \
+#     VLLM_EXTRA=--language-model-only DATA=bird NO_THINK=1 bash scripts/hpc.sh eval
 #
 # Keep a copy of a trained adapter on this laptop (default: grpo-v3, step 110):
 #   LORA=grpo-v3-binary/adapters/step_110 bash scripts/hpc.sh adapter
 #
-# Serve the trained model for the agent API (Phase 3), then race + tunnel as above:
+# Serve the app's model (Qwen3.5-4B), then race + tunnel as above:
+#   bash scripts/hpc.sh serve-app
+# Or our trained model for the agent API, then race + tunnel:
 #   LORA=grpo-v3/adapters/step_110 WALLTIME=08:00 bash scripts/hpc.sh serve
 #
 # Storage: the job installs vLLM and downloads the model to the GPU node's temporary disk,
@@ -35,7 +39,7 @@
 #
 # Settings (env vars): HPC_HOST, MODEL, SERVED_NAME, QUEUE, WALLTIME, PORT,
 #                      IQUEUE, IPORT, GPU_UTIL (interactive mode; no walltime: DTU rejects -W there),
-#                      QUEUES, DATA, SAMPLE, RESUME, NO_THINK, EXTRA, LORA, STEPS (eval), RUN, TRAIN_ARGS (train)
+#                      QUEUES, DATA, SAMPLE, RESUME, NO_THINK, EXTRA, LORA, STEPS, TOOL_PARSER, VLLM_EXTRA (eval), RUN, TRAIN_ARGS (train)
 set -euo pipefail
 
 HPC_HOST="${HPC_HOST:-login.hpc.dtu.dk}"
@@ -204,6 +208,7 @@ case "${1:-}" in
       fi
       if job_script "$HERE/hpc/serve_vllm.lsf" MODEL="$MODEL" SERVED_NAME="$SERVED_NAME" PORT="$PORT" \
                  EVAL_ARGS="$EVAL_ARGS" EVAL_TAG="$TAG" CODE_DIR="$CODE" LORA_MODULES="$LORA_MODULES" EVAL_MODELS="$EVAL_MODELS" \
+                 TOOL_PARSER="${TOOL_PARSER:-hermes}" VLLM_EXTRA="${VLLM_EXTRA:-}" \
         | remote "mkdir -p \$HOME/.sql-agent-rl/logs && bsub -q '$q' -W '$WALLTIME' -J '$EVAL_PREFIX-$TAG' ${sel:+-R \"$sel\"} \
                   -o \"\$HOME/.sql-agent-rl/logs/%J.out\""; then n_sub=$((n_sub + 1)); else echo "  ($q: not submitted)"; fi
     done
@@ -278,9 +283,15 @@ case "${1:-}" in
     du -sh "$HERE/../runs/train/$LORA"
     ;;
 
+  serve-app)
+    # The app's default model (api/config.py): Qwen3.5-4B, on the first of several queues to start.
+    MODEL=Qwen/Qwen3.5-4B SERVED_NAME=qwen3.5-4b TOOL_PARSER=qwen3_coder VLLM_EXTRA=--language-model-only \
+      QUEUES="${QUEUES:-gpua100 gpul40s gpua40}" WALLTIME="${WALLTIME:-08:00}" exec bash "$0" serve
+    ;;
+
   serve)
     need_login
-    queues="$QUEUE" LORA_MODULES="" sel=""
+    queues="${QUEUES:-$QUEUE}" LORA_MODULES="" sel=""
     if [ -n "${LORA:-}" ]; then
       # LORA=<train run>/adapters/step_<n>: serve that trained adapter (as <train run>, or LORA_NAME)
       # next to its base model Qwen3-4B, e.g. for the agent API. The adapter is on scratch, so this
@@ -298,7 +309,7 @@ case "${1:-}" in
         echo "  ($q: skipped, V100s can't run the installed PyTorch)"; continue
       fi
       job_script "$HERE/hpc/serve_vllm.lsf" MODEL="$MODEL" SERVED_NAME="$SERVED_NAME" PORT="$PORT" \
-          LORA_MODULES="$LORA_MODULES" \
+          LORA_MODULES="$LORA_MODULES" TOOL_PARSER="${TOOL_PARSER:-hermes}" VLLM_EXTRA="${VLLM_EXTRA:-}" \
         | remote "mkdir -p \$HOME/.sql-agent-rl/logs && bsub -q '$q' -W '$WALLTIME' ${sel:+-R \"$sel\"} \
                   -o \"\$HOME/.sql-agent-rl/logs/%J.out\"" || echo "  ($q: not submitted)"
     done

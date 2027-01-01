@@ -2,16 +2,18 @@
 
 SQL_AGENT_SANDBOX_URL  run all SQL in the sandbox service (sandbox/app.py) at this URL
 SQL_AGENT_DB_ROOTS  otherwise: folders separated by ':'; each <root>/<db>/<db>.sqlite is one
-                    database, opened directly (default: BIRD dev and the toy shop database)
+                    database, opened directly (default: BIRD dev, the public real-world test
+                    databases if built with scripts/make_realworld.py, and the toy shop database)
 SQL_AGENT_WORKSPACE where the user's own databases are kept (default data/workspace); only without
                     a sandbox URL, i.e. when the app runs for one person on their own machine
 SQL_AGENT_ALLOWED_HOSTS  with a workspace: host names the app answers to (default: this machine)
 SQL_AGENT_MODELS    JSON {"<name>": {"model": "<served name>", "base_url": "...", "think": false}}
-                    (default: the trained grpo-v3 adapter and the base Qwen3-4B, both on one
-                    vLLM server at OPENAI_BASE_URL, as `scripts/hpc.sh serve` with LORA starts it)
+                    (default: Qwen3.5-4B with thinking off on the vLLM server at OPENAI_BASE_URL,
+                    as `scripts/hpc.sh serve-app` starts it; our trained grpo-v3 needs its own
+                    server, see the README)
 SQL_AGENT_EXAMPLES  question files (BIRD format) separated by ':'; a few of their questions are
                     offered in the UI, and the answer is checked against their reference SQL
-                    (default: BIRD dev and the toy questions)
+                    (default: BIRD dev, the real-world test and the toy questions)
 SQL_AGENT_MAX_TURNS agent turns per question (default 10, as in the evaluation)
 """
 
@@ -26,7 +28,7 @@ from sql_agent.executor import Databases, SandboxDatabases, find_databases
 from sql_agent.workspace import WorkspaceDatabases
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_DB_ROOTS = [ROOT / "data/bird/dev/dev_databases", ROOT / "data/toy/databases"]
+DEFAULT_DB_ROOTS = [ROOT / "data/bird/dev/dev_databases", ROOT / "data/realworld/databases", ROOT / "data/toy/databases"]
 DEFAULT_WORKSPACE = ROOT / "data/workspace"
 ALLOWED_HOSTS = os.environ.get("SQL_AGENT_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 DEFAULT_BASE_URL = os.environ.get("OPENAI_BASE_URL", "http://localhost:8000/v1")
@@ -42,9 +44,9 @@ class ModelConfig:
     temperature: float = 0.0
 
 
+# Qwen3.5-4B, untrained, matched or beat our GRPO-trained Qwen3-4B (README, "Which model the app uses").
 DEFAULT_MODELS = {
-    "grpo-v3": {"model": "grpo-v3", "description": "Qwen3-4B + GRPO (step 110): 46.9% on BIRD dev"},
-    "qwen3-4b": {"model": "qwen3-4b", "description": "Qwen3-4B, untrained: 31.4% on BIRD dev"},
+    "qwen3.5-4b": {"model": "qwen3.5-4b", "description": "Qwen3.5-4B (open, Apache 2.0), thinking off"},
 }
 
 
@@ -63,7 +65,8 @@ def load_databases() -> Databases:
     return WorkspaceDatabases(Path(os.environ.get("SQL_AGENT_WORKSPACE") or DEFAULT_WORKSPACE), find_databases(roots))
 
 
-DEFAULT_EXAMPLE_FILES = [ROOT / "data/bird/dev/dev.json", ROOT / "data/toy/questions.json"]
+DEFAULT_EXAMPLE_FILES = [ROOT / "data/bird/dev/dev.json", ROOT / "data/realworld/questions.json",
+                         ROOT / "data/toy/questions.json"]
 EXAMPLES_PER_DB = 8
 
 

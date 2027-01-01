@@ -5,8 +5,10 @@
 #   kubectl -n sql-agent delete service model; kubectl -n sql-agent delete endpointslice model-host
 #   kubectl apply -n sql-agent -f deploy/k8s/gpu/vllm.yaml
 #
-# The trained LoRA adapter (~130 MB) is expected on the `adapters` volume at /adapters/grpo-v3;
-# the base model weights are downloaded once into the `hf-cache` volume.
+# Serves Qwen3.5-4B, the app's default model; its weights are downloaded once into the `hf-cache`
+# volume. Our trained grpo-v3 is a LoRA adapter on Qwen3-4B: to serve it instead, use
+# --model=Qwen/Qwen3-4B --tool-call-parser=hermes --enable-lora --max-lora-rank=64
+# --lora-modules grpo-v3=/adapters/grpo-v3, with the adapter on an `adapters` volume.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -15,15 +17,6 @@ spec:
   accessModes: [ReadWriteOnce]
   resources:
     requests: {storage: 30Gi}
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: adapters
-spec:
-  accessModes: [ReadWriteOnce]
-  resources:
-    requests: {storage: 2Gi}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -47,22 +40,18 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: vllm
-          image: vllm/vllm-openai:v0.10.1
+          image: vllm/vllm-openai:v0.34.0   # Qwen3.5 needs a recent vLLM (the HPC runs 0.34.0)
           args:
-            - --model=Qwen/Qwen3-4B
-            - --served-model-name=qwen3-4b
+            - --model=Qwen/Qwen3.5-4B
+            - --served-model-name=qwen3.5-4b
+            - --language-model-only
             - --host=0.0.0.0
             - --port=8000
             - --max-model-len=16384
             - --gpu-memory-utilization=0.90
             - --enable-auto-tool-choice
-            - --tool-call-parser=hermes
+            - --tool-call-parser=qwen3_coder
             - --reasoning-parser=qwen3
-            - --enable-lora
-            - --max-lora-rank=64
-            - --max-loras=2
-            - --lora-modules
-            - grpo-v3=/adapters/grpo-v3
           env:
             - {name: HF_HOME, value: /cache/huggingface}
           ports: [{name: http, containerPort: 8000}]
@@ -84,13 +73,10 @@ spec:
             periodSeconds: 30
           volumeMounts:
             - {name: hf-cache, mountPath: /cache}
-            - {name: adapters, mountPath: /adapters, readOnly: true}
             - {name: shm, mountPath: /dev/shm}
       volumes:
         - name: hf-cache
           persistentVolumeClaim: {claimName: hf-cache}
-        - name: adapters
-          persistentVolumeClaim: {claimName: adapters}
         - name: shm
           emptyDir: {medium: Memory, sizeLimit: 2Gi}
 ---

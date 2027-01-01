@@ -22,6 +22,8 @@ SERVED_NAME="${SERVED_NAME:-qwen3-32b}"
 PORT="${PORT:-8000}"
 GPU_UTIL="${GPU_UTIL:-0.90}"     # lower it (e.g. 0.35) on shared interactive GPUs
 MAX_LEN="${MAX_LEN:-32768}"      # max tokens per conversation (KV cache must fit in GPU_UTIL)
+TOOL_PARSER="${TOOL_PARSER:-hermes}"   # qwen3_coder for Qwen3.5
+VLLM_EXTRA="${VLLM_EXTRA:-}"     # more vLLM flags, e.g. --language-model-only for Qwen3.5 (skips the vision encoder)
 # Interactive nodes share 2 GPUs between users; DTU assigns each user one of them (DCCGPU).
 [ -n "${DCCGPU:-}" ] && export CUDA_VISIBLE_DEVICES="$DCCGPU"
 STATE="$HOME/.sql-agent-rl"
@@ -92,8 +94,10 @@ VLLM_ARGS=(serve "$MODEL"
   --dtype "$DTYPE"
   --max-model-len "$MAX_LEN"
   --gpu-memory-utilization "$GPU_UTIL"
-  --enable-auto-tool-choice --tool-call-parser hermes
+  --enable-auto-tool-choice --tool-call-parser "$TOOL_PARSER"
   --reasoning-parser qwen3)
+# shellcheck disable=SC2206  # one array element per flag
+[ -n "$VLLM_EXTRA" ] && VLLM_ARGS+=($VLLM_EXTRA)
 # Trained LoRA adapters on top of MODEL ("name=path name=path ..."), each served under its own name.
 if [ -n "${LORA_MODULES:-}" ]; then
   # shellcheck disable=SC2206  # one array element per name=path pair
