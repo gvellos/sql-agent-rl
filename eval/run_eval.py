@@ -14,6 +14,7 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import random
 import time
@@ -25,6 +26,8 @@ from sql_agent.backends import make_backend
 from sql_agent.data import Example, load_descriptions, load_examples
 from sql_agent.db import reads_a_table
 from sql_agent.env import SQLEnv
+from sql_agent.executor import LocalExecutor
+from sql_agent.profile import total_rows
 from sql_agent.reward import GoldError, execution_match
 from sql_agent.vote import RETRY_TEMPERATURE, ask
 
@@ -54,6 +57,16 @@ DATASETS = {
 }
 
 
+@functools.cache
+def totals_of(db_path: str) -> dict[str, dict[str, list[str]]]:
+    """Total rows of each database, found once (profile.total_rows), for --totals."""
+    ex = LocalExecutor(db_path)
+    try:
+        return total_rows(ex)
+    finally:
+        ex.close()
+
+
 def is_infra_error(r: dict) -> bool:
     last = r.get("trace", [])[-1:]
     return (r.get("stop") == "error" and bool(last)
@@ -61,12 +74,15 @@ def is_infra_error(r: dict) -> bool:
 
 
 def evaluate_one(backend, ex: Example, max_turns: int, retry=None, attempts: int = 1, preload: bool = False,
-                 describe: bool = False, strict: bool = False) -> dict:
+                 describe: bool = False, strict: bool = False, totals: bool = False,
+                 warn: bool = False) -> dict:
     descriptions = load_descriptions(ex.db_path) if describe else {}
+    check = totals_of(str(ex.db_path)) if totals or warn else {}
     envs: list[SQLEnv] = []
 
     def make_env() -> SQLEnv:
-        envs.append(SQLEnv(ex.db_path, reject_constants=strict, descriptions=descriptions))
+        envs.append(SQLEnv(ex.db_path, reject_constants=strict, descriptions=descriptions,
+                           check_totals=check if totals else {}, warn_totals=check if warn else {}))
         return envs[-1]
 
     try:
@@ -86,6 +102,7 @@ def evaluate_one(backend, ex: Example, max_turns: int, retry=None, attempts: int
                 "correct": correct, "last_ok_correct": last_ok_correct, "gold_error": gold_error,
                 "seconds": round(time.monotonic() - t0, 2), **ep.to_dict(),
                 "typed_in": bool(ep.submitted_sql) and not reads_a_table(ep.submitted_sql),
+                **({"totals_sent_back": sum(e.totals_sent_back for e in envs)} if totals else {}),
                 **({"agree": vote.agree, "attempts": vote.attempts, "all_sql": [e.submitted_sql for e in episodes],
                     "input_tokens": sum(e.input_tokens for e in episodes),
                     "output_tokens": sum(e.output_tokens for e in episodes)} if attempts > 1 else {})}
@@ -118,6 +135,7 @@ def summarise(all_results: list[dict]) -> dict:
         # answers with the numbers typed in (SELECT 83.0 / 150): how many, and how many scored as correct
         "typed_in_answers": sum(r.get("typed_in", False) for r in results),
         "typed_in_correct": sum(r.get("typed_in", False) and r["correct"] for r in results),
+        "totals_sent_back": sum(bool(r.get("totals_sent_back")) for r in results),
         # with --attempts: how often k attempts agreed, and how often the answer was then right
         **({"by_agreement": {str(k): {"share": round(len(v) / n, 4), "accuracy": round(sum(v) / len(v), 4)}
                              for k, v in sorted(by_agree.items(), reverse=True)}} if by_agree else {}),
@@ -142,6 +160,10 @@ def main() -> None:
                     help="start with every table already listed and described (openai backend)")
     ap.add_argument("--describe", action="store_true", help="show BIRD's column descriptions in describe_table")
     ap.add_argument("--strict", action="store_true", help="send back an answer with typed-in numbers once")
+    ap.add_argument("--totals", action="store_true",
+                    help="send back once an answer counting total rows with the rows they add up")
+    ap.add_argument("--warn-totals", action="store_true",
+                    help="also warn under run_sql results that count total rows with the rows they add up")
     ap.add_argument("--attempts", type=int, default=1, help="ask N times and vote on the result (openai backend)")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out", type=Path, default=Path("runs/eval"))
@@ -161,7 +183,7 @@ def main() -> None:
     retry = make_backend(args.backend, args.model, temperature=RETRY_TEMPERATURE, **think) if args.attempts > 1 else None
     # every option that changes the result is part of the run's name
     variant = "".join(["-nothink" * args.no_think, "-preload" * args.preload, "-describe" * args.describe,
-                       "-strict" * args.strict, f"-vote{args.attempts}" * (args.attempts > 1),
+                       "-strict" * args.strict, "-totals" * args.totals, "-warn" * args.warn_totals, f"-vote{args.attempts}" * (args.attempts > 1),
                        f"-turns{args.max_turns}" * (args.max_turns != 10)])
 
     subset = f"s{args.sample}" if args.sample else (f"n{args.limit}" if args.limit else "all")
@@ -184,7 +206,8 @@ def main() -> None:
     infra_in_a_row = 0
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         futures = [pool.submit(evaluate_one, backend, ex, args.max_turns, retry, args.attempts, args.preload,
-                               args.describe, args.strict) for ex in examples]
+                               args.describe, args.strict, args.totals, args.warn_totals)
+                   for ex in examples]
         for fut in as_completed(futures):
             r = fut.result()
             results.append(r)

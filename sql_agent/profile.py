@@ -104,6 +104,44 @@ def larger(ex: Executor, table: str, column: str, picked: list, measures: list[s
     return False
 
 
+def totals_in(ex: Executor, table: str, column: str, strings: list[str], measures: list[str]
+              ) -> tuple[list[str], dict[str, list[str]]]:
+    """Values of a text column that hold totals of the other rows ('I alt', 'World'), and groups of values that add
+    up others ('Region ...' by its first word). Only where their rows hold larger numbers than the rest."""
+    totals = [v for v in strings if TOTAL.match(v.strip())]
+    if not (totals and len(totals) <= 3 and larger(ex, table, column, totals, measures)):
+        totals = []
+    by_word: dict[str, list[str]] = defaultdict(list)
+    for v in strings:
+        if LEVEL.match(v):
+            by_word[v.split()[0]].append(v)
+    levels = {word: group for word, group in by_word.items()
+              if 2 <= len(group) <= 30 and len(group) < len(strings) / 3
+              and larger(ex, table, column, group, measures, totals)}
+    return totals, levels
+
+
+def total_rows(ex: Executor) -> dict[str, dict[str, list[str]]]:
+    """{table: {column: values that hold totals or groups of the other rows}}, as the suggested notes find them."""
+    out: dict[str, dict[str, list[str]]] = {}
+    tables = ex.tables()
+    for table in tables if len(tables) <= MAX_TABLES else []:
+        info = ex.table_info(table)
+        types = {c.name: (c.type or "").upper() for c in info.columns}
+        _, periods = period_columns(table, [c.name for c in info.columns])
+        measures = numeric_columns(info, types) or [p for p in periods if p in types][:3]
+        for c in info.columns[:MAX_COLUMNS]:
+            if c.name in periods or "INT" in types[c.name] or "REAL" in types[c.name]:
+                continue
+            strings = [r[0] for r in ex.query(f"SELECT DISTINCT {q(c.name)} FROM {q(table)} "
+                                              f"WHERE typeof({q(c.name)}) = 'text'", keep=5000).rows]
+            totals, levels = totals_in(ex, table, c.name, strings, measures)
+            found = totals + [v for group in levels.values() for v in group]
+            if found:
+                out.setdefault(table, {})[c.name] = found
+    return out
+
+
 def profile_table(ex: Executor, table: str) -> list[tuple[int, str]]:
     info = ex.table_info(table)
     types = {c.name: (c.type or "").upper() for c in info.columns}
@@ -135,23 +173,15 @@ def profile_table(ex: Executor, table: str) -> list[tuple[int, str]]:
         strings = [v for v in values if isinstance(v, str)]
 
         if n in text and strings:
-            totals = [v for v in strings if TOTAL.match(v.strip())]
-            if totals and len(totals) <= 3 and larger(ex, table, n, totals, measures):
+            totals, levels = totals_in(ex, table, n, strings, measures)
+            if totals:
                 notes.append((GROUPS, (f"{table}.{n}: {listed([repr(v) for v in totals], 3)} "
                                       f"{'holds the total' if len(totals) == 1 else 'hold totals'} of the other "
                                       "rows: leave it out when adding up or ranking them, or use it alone.")))
-            else:
-                totals = []
-            by_word: dict[str, list[str]] = defaultdict(list)
-            for v in strings:
-                if LEVEL.match(v):
-                    by_word[v.split()[0]].append(v)
-            for word, levels in by_word.items():
-                if 2 <= len(levels) <= 30 and len(levels) < len(strings) / 3 \
-                        and larger(ex, table, n, levels, measures, totals):
-                    notes.append((GROUPS, (f"{table}.{n}: the {len(levels)} values starting with '{word}' "
-                                          f"({listed(levels, 3)}) add up other rows of {n}; leave them out when "
-                                          "adding up or ranking the rest, or use only them.")))
+            for word, group in levels.items():
+                notes.append((GROUPS, (f"{table}.{n}: the {len(group)} values starting with '{word}' "
+                                      f"({listed(group, 3)}) add up other rows of {n}; leave them out when "
+                                      "adding up or ranking the rest, or use only them.")))
             if (n != label and label and filled[n] < rows and len(strings) == len(values) >= 3
                     and all(CODE.match(v) for v in strings)):
                 groups = [r[0] for r in ex.query(f"SELECT DISTINCT {q(label)} FROM {q(table)} WHERE {q(n)} IS NULL "

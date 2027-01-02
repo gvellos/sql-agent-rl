@@ -367,6 +367,36 @@ unchanged, and then the model. Qwen3.5-4B, schema shown, one attempt:
   have a total row, the model still sums over all of them, or takes `I ALT` when asked about one cause without
   looking up the cause names. Only the deaths table stays low (4–5 of 10 at best).
 
+## A check on total rows
+
+The fresh test's main failure, adding up a total row ('I alt', 'Alder i alt') together with the rows it adds up,
+now has a check in the environment ([`env.py`](../sql_agent/env.py), `--totals --warn-totals`). It finds the total
+rows the same way the suggested notes do, so it needs nothing from the user. A query that adds up or ranks rows of a
+table without naming a column that has total rows is run a second time with those rows hidden (a CTE named like
+the table); only if the result changes does the model hear about it: as a warning under `run_sql` results while it
+explores, and once, as a refusal, when it submits. Replayed over every earlier real-file run, it would have sent
+back 0 right answers and caught 2–9 wrong ones per run. Qwen3.5-4B, schema shown, one attempt, against the same
+runs without the check:
+
+| | Before | Send-back only | Warning + send-back |
+|---|---|---|---|
+| Fresh, no notes (38) | 18 | **24**: 6 won, 0 lost, p = 0.03 | **25**: 7 won, 0 lost, p = 0.02 |
+| Fresh, suggested notes | 24 | 22 | 24 |
+| Fresh, suggested notes + saved queries | 29 | 26 | 28 |
+| 97 questions, no notes | 65 | 61 | 65 |
+| 97 questions, suggested notes | 78 | 81 | 80 |
+| 97 questions, suggested notes + saved queries | 87 | 89 | 87 |
+
+- **It works where nothing else tells the model**: with no notes on the fresh files, 18 → 24 and 18 → 25 in two
+  separate runs, with no question lost.
+- **With suggested notes or saved queries it adds nothing measurable**: they already carry the same facts, and the
+  changes (±3) are the size of the run-to-run noise. Questions the check never touched moved by as much as those it
+  did, so small differences here are not the check.
+- **Sent back late, it often runs out of turns**: of the 18 answers refused at submit, 5 came out right and 8 hit
+  the 10-turn limit. The warning during exploration costs no turn and got more of them right.
+- **In the app both are on**, since it never sent back a right answer and it helps most the user who hasn't written
+  or suggested notes; an answer that was sent back shows "Sent back once for counting total rows twice".
+
 ## When to trust it
 
 Ask several times, run every submitted query, and keep the result most attempts agree on

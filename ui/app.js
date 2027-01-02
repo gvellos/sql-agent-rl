@@ -333,6 +333,7 @@ function newRun(body) {
       const trust = agreement(a);
       if (trust) badges.append(el("span", { class: `badge ${trust[1]}`, text: trust[0] }));
       if (a.typed_in) badges.append(el("span", { class: "badge warn", text: "Numbers typed in, not computed by the query" }));
+      if (a.totals_sent_back) badges.append(el("span", { class: "badge", text: "Sent back once for counting total rows twice" }));
       const used = a.saved_examples || [];
       if (used.length) {
         badges.append(el("span", { class: "badge neutral", title: used.join("\n"),

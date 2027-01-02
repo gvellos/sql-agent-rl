@@ -130,6 +130,11 @@ The direction holds: **47% with no help, 63% with suggested notes, 76% with save
 Eurostat file, and totals in several columns still defeat the model. Told that each of three columns has a total
 row, it still sums over all of them.
 
+A check for exactly that failure followed: when a query's result changes once the total rows are hidden, the model
+is warned while it explores and sent back once when it submits. With no notes it takes the fresh test from 18 to
+24–25 of 38 (no question lost, p ≈ 0.02); with notes or saved queries, which already say the same, it adds nothing
+measurable ([details](results.md#a-check-on-total-rows)).
+
 ## 5. Knowing when to trust an answer
 
 A single answer is wrong often enough that the app always shows the SQL. Voting gives a second signal:

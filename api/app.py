@@ -22,7 +22,8 @@
   DELETE /api/databases/{db}                    delete one of your databases
 
 The agent runs the same loop, tools and read-only access as the evaluation, with two additions:
-`attempts` > 1 asks several times and votes, and an answer with typed-in numbers is sent back once.
+`attempts` > 1 asks several times and votes. An answer with typed-in numbers is sent back once, and so is one
+that counts total rows ('I alt', 'World') together with the rows they add up; run_sql results warn about it too.
 The chat UI (ui/) is served at /.
 Run:  uvicorn api.app:app --port 8080
 """
@@ -49,10 +50,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from sql_agent.agent import Episode
 from sql_agent.backends.base import Backend
 from sql_agent.db import reads_a_table
-from sql_agent.env import SQLEnv, SQLError
+from sql_agent.env import TOTALS_SENT_BACK, SQLEnv, SQLError
 from sql_agent.executor import Databases, Executor, LocalDatabases
 from sql_agent.importer import ImportFileError
-from sql_agent.profile import suggest_notes
+from sql_agent.profile import suggest_notes, total_rows
 from sql_agent.reward import PRED_TIMEOUT_S, _normalise
 from sql_agent.saved import compose_hint, key, similar
 from sql_agent.vote import RETRY_TEMPERATURE, Vote
@@ -173,6 +174,8 @@ def create_app(models: dict[str, config.ModelConfig] | None = None,
         out["agree"], out["attempts"], out["chosen"] = v.agree, v.attempts, v.chosen + 1
         out["output_tokens"] = sum(e.output_tokens for e in episodes)
         out["typed_in"] = bool(ep.submitted_sql) and not reads_a_table(ep.submitted_sql)
+        out["totals_sent_back"] = any(str(step.get("content", "")).startswith(TOTALS_SENT_BACK)
+                                      for step in ep.to_dict()["trace"])
         ex = dbs.executor(req.db_id)
         try:
             example = examples_by_id.get(req.example_id or "")
@@ -187,14 +190,32 @@ def create_app(models: dict[str, config.ModelConfig] | None = None,
             ex.close()
         return out
 
+    totals_cache: dict[tuple[str, float], dict[str, dict[str, list[str]]]] = {}
+
+    def totals(db_id: str) -> dict[str, dict[str, list[str]]]:
+        """Total rows of a database (profile.total_rows), found again only when its file changes."""
+        path = workspace.own().get(db_id) if workspace else None
+        k = (db_id, path.stat().st_mtime if path and path.exists() else 0.0)
+        if k not in totals_cache:
+            ex = dbs.executor(db_id)
+            try:
+                totals_cache[k] = total_rows(ex)
+            except SQLError:
+                totals_cache[k] = {}
+            finally:
+                ex.close()
+        return totals_cache[k]
+
     def run(req: AskRequest, on_event: Callable[[dict[str, Any]], None] | None = None
             ) -> tuple[Episode, Vote, list[Episode], list[dict[str, str]]]:
         notes, used = "", []
         if workspace and req.db_id in workspace.own():
             notes, used = workspace.notes(req.db_id), similar(req.question, workspace.saved(req.db_id))
         hint = compose_hint(notes, req.evidence, used)
+        check = totals(req.db_id)
         return (*ask_and_vote(backends[req.model, False], backends.get((req.model, True)),
-                              lambda: SQLEnv(executor=dbs.executor(req.db_id), reject_constants=True),
+                              lambda: SQLEnv(executor=dbs.executor(req.db_id), reject_constants=True,
+                                             check_totals=check, warn_totals=check),
                               req.question, hint, req.attempts, on_event, max_turns=max_turns, preload=True), used)
 
     @app.get("/api/health")

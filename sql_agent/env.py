@@ -6,6 +6,8 @@ is scored under identical conditions.
 
 from __future__ import annotations
 
+import re
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -39,6 +41,69 @@ MAX_CELL_CHARS = 80          # truncate long text cells
 
 CONSTANT_ANSWER = ("Error: the final query must compute the answer from the tables, not from numbers you copied. "
                    "Combine your queries into one query and submit that.")
+
+TOTALS_SENT_BACK = "Error: not submitted. This query adds up or ranks rows"   # start of the message
+TOTALS_WARNING = "Warning: this query adds up or ranks rows"
+COMPARE_ROWS = 1000             # rows compared with and without the total rows
+WITH_START = re.compile(r"\s*WITH(\s+RECURSIVE)?\s+", re.IGNORECASE)
+ADDS_UP = re.compile(r"\b(SUM|TOTAL|AVG|COUNT|MAX|MIN)\s*\(|\bORDER\s+BY\b", re.IGNORECASE)
+
+
+def names(query: str, name: str) -> bool:
+    """Does the query name this table or column (as a whole word, quoted or not, any case)?"""
+    return re.search(rf"(?<![\w]){re.escape(name)}(?![\w])", query, re.IGNORECASE) is not None
+
+
+def unfiltered_totals(query: str, totals: dict[str, dict[str, list[str]]]) -> list[tuple[str, str, list[str]]]:
+    """(table, column, total values) for each column with total rows that a query adding up or ranking rows of
+    its table never names: nothing may then keep the totals out, and they are counted with the rows they add up."""
+    if not ADDS_UP.search(query):
+        return []
+    return [(t, c, values) for t, cols in totals.items() if names(query, t)
+            for c, values in cols.items() if not names(query, c)]
+
+
+def without_totals(query: str, found: list[tuple[str, str, list[str]]]) -> str:
+    """The query with the total rows of these columns hidden: a CTE named like each table shadows it."""
+    conds: dict[str, list[str]] = {}
+    for t, c, values in found:
+        col = '"' + c.replace('"', '""') + '"'
+        listed = ", ".join("'" + v.replace("'", "''") + "'" for v in values)
+        conds.setdefault(t, []).append(f"COALESCE({col} NOT IN ({listed}), 1)")
+    ctes = ", ".join(f'"{t.replace(chr(34), chr(34) * 2)}" AS (SELECT * FROM main."{t.replace(chr(34), chr(34) * 2)}" '
+                     f"WHERE {' AND '.join(cs)})" for t, cs in conds.items())
+    if m := WITH_START.match(query):
+        return query[:m.end()] + ctes + ", " + query[m.end():]
+    return f"WITH {ctes} {query}"
+
+
+def counts_totals(executor: Executor, query: str, totals: dict[str, dict[str, list[str]]]
+                  ) -> list[tuple[str, str, list[str]]]:
+    """The unfiltered total columns (unfiltered_totals) whose total rows change the query's result: hiding them
+    gives a different answer. Any doubt (the rewritten query fails) counts as no."""
+    found = unfiltered_totals(query, totals)
+    if not found:
+        return []
+    try:
+        a = executor.query(query, keep=COMPARE_ROWS)
+        b = executor.query(without_totals(query, found), keep=COMPARE_ROWS)
+    except SQLError:
+        return []
+    same = a.row_count == b.row_count and Counter(map(tuple, a.rows)) == Counter(map(tuple, b.rows))
+    return [] if same else found
+
+
+def totals_message(found: list[tuple[str, str, list[str]]], warning: bool = False) -> str:
+    def shown(values: list[str]) -> str:
+        return ", ".join(repr(v) for v in values[:3]) + (f" … ({len(values)} in all)" if len(values) > 3 else "")
+    cols = " or ".join(f"{c} ({shown(v)} {'holds the total' if len(v) == 1 else 'hold totals'} of its other rows)"
+                       for _, c, v in found)
+    tables = ", ".join(dict.fromkeys(t for t, _, _ in found))
+    start = TOTALS_WARNING if warning else TOTALS_SENT_BACK
+    return (f"{start} of {tables} but never filters {cols}, so "
+            "those rows are counted together with the rows they add up. Filter each of these columns: to its "
+            "total row alone (such as everyone, all ages) or leaving the total rows out. Then submit again.")
+
 
 # Provider-neutral tool specs (JSON Schema). Backends convert these to their own format.
 TOOLS: list[dict[str, Any]] = [
@@ -117,10 +182,16 @@ class SQLEnv:
     submitted_sql: str | None = None
     last_ok_sql: str | None = None   # last run_sql that executed without error (diagnostics)
     tool_calls: int = 0
+    totals_sent_back: bool = False   # the total-rows check sent an answer back (diagnostics)
     executor: Executor | None = field(default=None, repr=False)
     # Send back, once, an answer with the numbers typed in (SELECT 83.0 / 150) instead of a query.
     # Off in the evaluation and in training so far, so results stay comparable.
     reject_constants: bool = False
+    # Send back, once, an answer that adds up or ranks rows without filtering a column that has total rows
+    # ({table: {column: total values}}, profile.total_rows); empty = no check.
+    check_totals: dict[str, dict[str, list[str]]] = field(default_factory=dict, repr=False)
+    # The same, as a warning under each run_sql result while the model explores (costs no turn).
+    warn_totals: dict[str, dict[str, list[str]]] = field(default_factory=dict, repr=False)
     # {table: {column: meaning}} in lower case, shown by describe_table (data.load_descriptions)
     descriptions: dict[str, dict[str, str]] = field(default_factory=dict, repr=False)
 
@@ -143,13 +214,20 @@ class SQLEnv:
             if name == "run_sql":
                 r = self.executor.query(str(args.get("query", "")), keep=MAX_ROWS_SHOWN)
                 self.last_ok_sql = str(args.get("query", ""))
-                return ToolResult(format_table(r.columns, r.rows, total=r.row_count))
+                out = format_table(r.columns, r.rows, total=r.row_count)
+                if self.warn_totals and (found := counts_totals(self.executor, self.last_ok_sql, self.warn_totals)):
+                    out += "\n\n" + totals_message(found, warning=True)
+                return ToolResult(out)
             if name == "submit_answer":
                 query = str(args.get("query", ""))
                 if self.reject_constants and not reads_a_table(query):
                     self.reject_constants = False
                     return ToolResult(CONSTANT_ANSWER, is_error=True)
                 self.executor.query(query, keep=0)  # must run to the end without an error
+                if self.check_totals and (found := counts_totals(self.executor, query, self.check_totals)):
+                    self.check_totals = {}
+                    self.totals_sent_back = True
+                    return ToolResult(totals_message(found), is_error=True)
                 self.submitted_sql = query
                 return ToolResult("Answer submitted.", done=True)
             return ToolResult(f"Unknown tool '{name}'.", is_error=True)
