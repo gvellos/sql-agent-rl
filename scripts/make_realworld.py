@@ -18,6 +18,9 @@ Statistics Denmark's API does not answer from every network; download its two fi
 Four question files, the same questions: questions.json without hints, questions_notes.json with the notes
 the owner of each file would write (NOTES), questions_autonotes.json with the notes the app suggests from the
 data alone (sql_agent/profile.py), questions_bothnotes.json with both.
+Three more show saved queries as the app does (sql_agent/saved.py), as if the user had saved the right SQL for
+every other question on the same database: questions_saved.json (no notes), questions_autosaved.json (with the
+suggested notes) and questions_bothsaved.json (with both kinds of notes).
 
 Every reference answer was checked by hand (and for ties) when the questions were written. The data can
 change upstream; the script warns if a reference answer no longer matches the one recorded here.
@@ -41,6 +44,7 @@ sys.path.insert(0, str(ROOT))
 from sql_agent.executor import LocalExecutor
 from sql_agent.importer import import_file
 from sql_agent.profile import suggest_notes
+from sql_agent.saved import compose_hint, similar
 from sql_agent.workspace import FOUND
 
 OUT = ROOT / "data/realworld"
@@ -576,6 +580,14 @@ def main() -> None:
     # as in the app after the user accepted the suggestions and added their own: both
     with_both = [{**it, "evidence": NOTES[it["db_id"]] + "\n" + auto[it["db_id"]]} for it in items]
     (OUT / "questions_bothnotes.json").write_text(json.dumps(with_both, indent=1, ensure_ascii=False) + "\n")
+    # saved queries: the right SQL of every other question on the same database, chosen as in the app
+    notes = {"saved": dict.fromkeys(SOURCES, ""), "autosaved": auto,
+             "bothsaved": {db: NOTES[db] + "\n" + auto[db] for db in SOURCES}}
+    for name, by_db in notes.items():
+        rows = [{**it, "evidence": compose_hint(by_db[it["db_id"]], "", similar(it["question"], [
+            {"question": o["question"], "sql": o["SQL"]} for o in items if o["db_id"] == it["db_id"] and o is not it]))}
+            for it in items]
+        (OUT / f"questions_{name}.json").write_text(json.dumps(rows, indent=1, ensure_ascii=False) + "\n")
     print(f"{len(items)} questions, {changed} with a changed answer -> {OUT / 'questions.json'}")
 
 

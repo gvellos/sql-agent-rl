@@ -15,6 +15,10 @@
   With a workspace (the app on your own machine, sql_agent/workspace.py):
   PUT    /api/databases/{db}/files/{filename}   add a CSV, Excel or SQLite file (the raw body)
   PUT    /api/databases/{db}/notes              what its columns mean; given to the model as a hint
+  GET    /api/databases/{db}/saved-queries      queries the user marked as correct, newest first
+  PUT    /api/databases/{db}/saved-queries      save one ({question, sql}; it must run); the most similar
+                                                saved ones go with each question as examples (sql_agent/saved.py)
+  DELETE /api/databases/{db}/saved-queries/{id} forget one
   DELETE /api/databases/{db}                    delete one of your databases
 
 The agent runs the same loop, tools and read-only access as the evaluation, with two additions:
@@ -25,6 +29,7 @@ Run:  uvicorn api.app:app --port 8080
 
 from __future__ import annotations
 
+import hashlib
 import json
 import queue
 import tempfile
@@ -49,6 +54,7 @@ from sql_agent.executor import Databases, Executor, LocalDatabases
 from sql_agent.importer import ImportFileError
 from sql_agent.profile import suggest_notes
 from sql_agent.reward import PRED_TIMEOUT_S, _normalise
+from sql_agent.saved import compose_hint, key, similar
 from sql_agent.vote import RETRY_TEMPERATURE, Vote
 from sql_agent.vote import ask as ask_and_vote
 from sql_agent.workspace import MAX_NOTES_CHARS, WorkspaceDatabases
@@ -77,6 +83,15 @@ class QueryRequest(BaseModel):
 
 class NotesRequest(BaseModel):
     text: str = Field(max_length=MAX_NOTES_CHARS)
+
+
+class SavedQueryRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    sql: str = Field(min_length=1, max_length=20_000)
+
+
+def saved_id(question: str) -> str:
+    return hashlib.sha1(key(question).encode()).hexdigest()[:12]
 
 
 def default_backend(cfg: config.ModelConfig) -> Backend:
@@ -147,10 +162,13 @@ def create_app(models: dict[str, config.ModelConfig] | None = None,
         return {"columns": r.columns, "rows": [[str(v) if isinstance(v, bytes) else v for v in row] for row in r.rows],
                 "row_count": r.row_count, "truncated": r.row_count > len(r.rows)}
 
-    def answer(ep: Episode, v: Vote, episodes: list[Episode], req: AskRequest) -> dict[str, Any]:
+    def answer(ep: Episode, v: Vote, episodes: list[Episode], used: list[dict[str, str]],
+               req: AskRequest) -> dict[str, Any]:
         """The winning episode plus the submitted query's result, run again in the read-only sandbox, and
-        for an example question (unchanged, on its own database) whether it matches the reference."""
+        for an example question (unchanged, on its own database) whether it matches the reference.
+        used: the saved queries given to the model as examples."""
         out: dict[str, Any] = {k: v for k, v in ep.to_dict().items() if k != "trace"}
+        out["saved_examples"] = [x["question"] for x in used]
         out["result"], out["correct"], out["reference_sql"] = None, None, None
         out["agree"], out["attempts"], out["chosen"] = v.agree, v.attempts, v.chosen + 1
         out["output_tokens"] = sum(e.output_tokens for e in episodes)
@@ -169,11 +187,15 @@ def create_app(models: dict[str, config.ModelConfig] | None = None,
             ex.close()
         return out
 
-    def run(req: AskRequest, on_event: Callable[[dict[str, Any]], None] | None = None) -> tuple[Episode, Vote, list[Episode]]:
-        hint = " ".join(t for t in (workspace.notes(req.db_id) if workspace else "", req.evidence.strip()) if t)
-        return ask_and_vote(backends[req.model, False], backends.get((req.model, True)),
-                            lambda: SQLEnv(executor=dbs.executor(req.db_id), reject_constants=True),
-                            req.question, hint, req.attempts, on_event, max_turns=max_turns, preload=True)
+    def run(req: AskRequest, on_event: Callable[[dict[str, Any]], None] | None = None
+            ) -> tuple[Episode, Vote, list[Episode], list[dict[str, str]]]:
+        notes, used = "", []
+        if workspace and req.db_id in workspace.own():
+            notes, used = workspace.notes(req.db_id), similar(req.question, workspace.saved(req.db_id))
+        hint = compose_hint(notes, req.evidence, used)
+        return (*ask_and_vote(backends[req.model, False], backends.get((req.model, True)),
+                              lambda: SQLEnv(executor=dbs.executor(req.db_id), reject_constants=True),
+                              req.question, hint, req.attempts, on_event, max_turns=max_turns, preload=True), used)
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:
@@ -253,6 +275,32 @@ def create_app(models: dict[str, config.ModelConfig] | None = None,
         ws.set_notes(db_id, req.text)
         return {"notes": ws.notes(db_id)}
 
+    @app.get("/api/databases/{db_id}/saved-queries")
+    def list_saved(db_id: str) -> list[dict[str, str]]:
+        return [{"id": saved_id(x["question"]), **x} for x in reversed(own(db_id).saved(db_id))]
+
+    @app.put("/api/databases/{db_id}/saved-queries")
+    def save_query(db_id: str, req: SavedQueryRequest) -> list[dict[str, str]]:
+        ws = own(db_id)
+        ex = ws.executor(db_id)
+        try:   # only a query that runs is worth showing the model
+            ex.query(req.sql, keep=1, timeout_s=PRED_TIMEOUT_S)
+        except SQLError as e:
+            raise HTTPException(400, f"The query doesn't run: {e}") from e
+        finally:
+            ex.close()
+        ws.save_query(db_id, req.question, req.sql)
+        return list_saved(db_id)
+
+    @app.delete("/api/databases/{db_id}/saved-queries/{query_id}")
+    def forget_query(db_id: str, query_id: str) -> list[dict[str, str]]:
+        ws = own(db_id)
+        for x in ws.saved(db_id):
+            if saved_id(x["question"]) == query_id:
+                ws.forget_query(db_id, x["question"])
+                return list_saved(db_id)
+        raise HTTPException(404, "No such saved query.")
+
     @app.delete("/api/databases/{db_id}")
     def delete_database(db_id: str) -> dict[str, str]:
         own(db_id).delete(db_id)
@@ -261,8 +309,8 @@ def create_app(models: dict[str, config.ModelConfig] | None = None,
     @app.post("/api/ask")
     def ask(req: AskRequest) -> dict[str, Any]:
         resolve(req)
-        ep, v, episodes = run(req)
-        return {**answer(ep, v, episodes, req), "trace": ep.trace}
+        ep, v, episodes, used = run(req)
+        return {**answer(ep, v, episodes, used, req), "trace": ep.trace}
 
     @app.post("/api/ask/stream")
     def ask_stream(req: AskRequest) -> StreamingResponse:

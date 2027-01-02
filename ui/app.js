@@ -68,9 +68,12 @@ async function onDatabase() {
     getJSON(`api/databases/${encodeURIComponent(db)}/examples`),
   ]);
   if ($("database").value !== db) return;   // another one was picked meanwhile
-  $("own-tools").hidden = !state.databases.find((d) => d.id === db)?.own;
+  const own = Boolean(state.databases.find((d) => d.id === db)?.own);
+  $("own-tools").hidden = !own;
   $("notes").value = schema.notes || "";
   $("notes-state").textContent = "";
+  showSaved(db, []);
+  if (own) loadSaved(db);
   $("table-count").textContent = `· ${schema.tables.length} table${schema.tables.length === 1 ? "" : "s"}`;
   $("schema").replaceChildren(...schema.tables.map((t) => el("details", {},
     el("summary", { text: t.name }),
@@ -186,6 +189,24 @@ $("suggest-notes").addEventListener("click", async () => {
     button.disabled = false;
   }
 });
+
+// Queries the user marked as correct; the API gives the most similar ones to the model as examples.
+async function loadSaved(db) {
+  const saved = await getJSON(`api/databases/${encodeURIComponent(db)}/saved-queries`).catch(() => []);
+  if ($("database").value === db) showSaved(db, saved);
+}
+
+function showSaved(db, saved) {
+  $("saved-count").textContent = saved.length ? `· ${saved.length}` : "";
+  $("saved-list").replaceChildren(...saved.map((x) => {
+    const forget = el("button", { type: "button", class: "link danger", text: "Remove", "aria-label": `Remove: ${x.question}` });
+    forget.addEventListener("click", async () => {
+      const r = await fetch(`api/databases/${encodeURIComponent(db)}/saved-queries/${x.id}`, { method: "DELETE" });
+      if (r.ok && $("database").value === db) showSaved(db, await r.json());
+    });
+    return el("li", {}, el("span", { title: x.sql, text: x.question }), forget);
+  }));
+}
 
 $("delete-db").addEventListener("click", async () => {
   const db = $("database").value;
@@ -312,6 +333,11 @@ function newRun(body) {
       const trust = agreement(a);
       if (trust) badges.append(el("span", { class: `badge ${trust[1]}`, text: trust[0] }));
       if (a.typed_in) badges.append(el("span", { class: "badge warn", text: "Numbers typed in, not computed by the query" }));
+      const used = a.saved_examples || [];
+      if (used.length) {
+        badges.append(el("span", { class: "badge neutral", title: used.join("\n"),
+          text: used.length === 1 ? "Given 1 saved query as an example" : `Given ${used.length} saved queries as examples` }));
+      }
 
       const box = el("section", { class: "answer" }, badges);
       // After an error or no answer, the last query that worked is a start for the user's own.
@@ -319,7 +345,7 @@ function newRun(body) {
       const result = el("div", { class: "result" });
       if (a.result) showResult(result, a.result);
       box.append(result);
-      if (sql) box.append(sqlEditor(body.db_id, sql, Boolean(a.submitted_sql), result));
+      if (sql) box.append(sqlEditor(body.db_id, sql, Boolean(a.submitted_sql), result, body.question));
       if (a.reference_sql) {
         box.append(el("details", { class: "reference" }, el("summary", { text: "Reference SQL" }), el("pre", { class: "sql", text: a.reference_sql })));
       }
@@ -349,13 +375,32 @@ function showResult(node, r) {
   node.replaceChildren(el("h3", { text: resultTitle(r) }), resultTable(r), r.rows.length ? downloadButton(r) : "");
 }
 
-function sqlEditor(db, sql, submitted, result) {
+function sqlEditor(db, sql, submitted, result, question) {
   const text = el("textarea", { class: "sql", rows: String(Math.min(12, Math.max(2, sql.split("\n").length + Math.floor(sql.length / 110)))),
     spellcheck: "false", "aria-label": "SQL" });
   text.value = sql;
   const run = el("button", { type: "button", class: "link", text: submitted ? "Run edited SQL" : "Run this SQL" });
   run.hidden = submitted;
-  text.addEventListener("input", () => { run.hidden = false; });
+  // On your own data: keep a query that answers the question, as an example for similar ones.
+  const save = el("button", { type: "button", class: "link", text: "Save as correct" });
+  const saveState = el("span", { class: "muted" });
+  save.hidden = !state.databases.find((d) => d.id === db)?.own;
+  save.addEventListener("click", async () => {
+    save.disabled = true;
+    try {
+      const r = await fetch(`api/databases/${encodeURIComponent(db)}/saved-queries`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, sql: text.value }) });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.detail || `HTTP ${r.status}`);
+      saveState.textContent = "Saved. The model will see it as an example for similar questions.";
+      if ($("database").value === db) showSaved(db, body);
+    } catch (err) {
+      saveState.textContent = `Not saved: ${err.message}`;
+    } finally {
+      save.disabled = false;
+    }
+  });
+  text.addEventListener("input", () => { run.hidden = false; saveState.textContent = ""; });
   run.addEventListener("click", async () => {
     run.disabled = true;
     try {
@@ -369,7 +414,8 @@ function sqlEditor(db, sql, submitted, result) {
       run.disabled = false;
     }
   });
-  return el("div", { class: "result" }, el("h3", { text: submitted ? "SQL" : "Last query that worked (not submitted as the answer)" }), text, run);
+  return el("div", { class: "result" }, el("h3", { text: submitted ? "SQL" : "Last query that worked (not submitted as the answer)" }), text,
+    el("div", { class: "sql-actions" }, run, save, saveState));
 }
 
 function downloadButton(r) {

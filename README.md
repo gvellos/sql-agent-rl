@@ -11,14 +11,17 @@ own CSV, Excel or SQLite files, and a **Kubernetes** deployment.
 > **Without more training:** showing the model every table from the start and voting over 5 attempts
 > raises it to **56.0%**, level with the 32B thinking at length (54.3%, p = 0.18). [Details](#gains-without-training)
 >
-> **A newer base model did better, untrained:** Qwen3.5-4B (March 2026) gets 55.3% in the same setup and 58.3%
-> with the schema shown, in one attempt, ahead of everything trained here. **The app therefore uses it.**
+> **A newer base model did better, untrained:** Qwen3.5-4B (March 2026) gets 55.3% in the same setup, 58.3%
+> with the schema shown, and **63.9%** with the schema and 5 attempts, ahead of everything trained here.
+> **The app therefore uses it.**
 > [Details](#a-newer-base-model-qwen35-4b)
 >
 > **In practice:** a single answer is wrong about half the time on this benchmark. The app therefore
 > always shows the SQL, and can ask several times and [show how far the attempts agree](#when-to-trust-it).
 > On 97 questions about public files imported like your own, notes drafted from the data raise Qwen3.5-4B
 > from 67% to 80%, and 85% with the user's own notes added. [Details](#notes-suggested-from-the-data-97-questions)
+> Queries the user saved as correct, given as examples for similar questions, take it to 90%.
+> [Details](#saved-queries-as-examples)
 
 ## How it works
 
@@ -279,13 +282,17 @@ chose Qwen3-4B. Untrained, in exactly the same setup (tools only, thinking off, 
 |---|---|---|---|
 | looks up the schema itself | 31.4% | 47.9% | **55.3%** |
 | every table shown (`--preload`) | 41.1% | 51.4% | **58.3%** |
-| every table + 5 attempts | | 56.0% | |
+| every table + 5 attempts (`--attempts 5`) | | 56.0% | **63.9%** |
 
 - **It beats everything trained here.** +7.4 points over our model (244 questions won, 130 lost, p ≈ 10⁻⁸),
   +6.9 with the schema shown. With the schema and one attempt it is also ahead of our best setup with
   5 attempts (58.3% vs 56.0%; 191 vs 155, p = 0.06) at a third of the generated tokens (646 vs 2,047), and ahead
   of Qwen3-32B thinking (54.3%, p < 0.001). It leads at every difficulty (simple 65.4%, moderate 49.4%,
   challenging 41.7%, against 58.9%, 40.3% and 38.9%; schema shown).
+- **Five attempts add 5.6 points**: 63.9% against 58.3% with one (118 questions won, 32 lost, p < 10⁻¹²), and
+  8 points over our best setup (228 won, 106 lost). Simple 69.1%, moderate 56.3%, challenging 55.6%. It costs
+  five times the work: 3,378 generated tokens per question instead of 646. That is close to what
+  [sqrl-4b](https://huggingface.co/feyninc/sqrl-4b), a trained Qwen3.5-4B, reports in one attempt (64.6%).
 - **It barely types in answers**: 2 with the schema shown, against 30 for our trained model.
 - **The real-world questions agree.** With and without one note per dataset, the facts its owner would write in
   the app's notes (`NOTES` in [`scripts/make_realworld.py`](scripts/make_realworld.py), `--data realworld-notes`),
@@ -343,26 +350,55 @@ year). 6 questions are in Danish. Qwen3.5-4B, the app's model, schema shown as i
   lines above the header), Excel files could not be uploaded through the app at all (the upload is saved without
   `.xlsx`, which openpyxl refuses), and a title line with a comma could make a `;`-separated CSV be read with `,`.
 
+### Saved queries as examples
+
+When an answer is right, or the user has corrected it, **Save as correct** keeps the question and its SQL. With
+every later question, the three saved ones that share the most (rare) words with it go into the hint as examples
+([`sql_agent/saved.py`](sql_agent/saved.py)); no embedding model, just word overlap within one database.
+
+Measured on the same 97 questions, as if the user had saved the right SQL of every *other* question on the same
+database (about a dozen each; `--data realworld-saved`, `-autosaved`, `-bothsaved`). Qwen3.5-4B, schema shown,
+one attempt:
+
+| 97 questions | Without saved queries | **With saved queries** | Statistics Denmark (31), with |
+|---|---|---|---|
+| No notes | 65 | **75** (19 won, 9 lost, p = 0.09) | 19 |
+| Suggested notes | 78 | **87** (11 won, 2 lost, p = 0.02) | 25 |
+| Both kinds of notes | 82 | **87** (9 won, 4 lost, p = 0.27) | 25 |
+
+- **Saved queries and suggested notes add up**: 87 of 97 (90%), against 65 with neither (24 won, 2 lost,
+  p < 0.001), and 25 of the 31 Statistics Denmark questions against 12. With suggested notes, the owner's
+  notes add nothing more here: saved queries already show the unit and which rows to leave out.
+- **The model learns from them, it doesn't copy them**: run as they are, the closest saved query is never the right
+  answer, and one of the three shown is right for only 1 of the 97 questions. They show how this data is asked:
+  which rows are totals, how to turn month columns into a sum, how dates are written. The model also runs out of
+  turns less often (4 of 97 instead of 6–8) and writes a little less (about 630 tokens per question, not 650–815).
+- **Caveats.** Here the saved questions were written by the same person as the test questions, about the same
+  tables, and about a dozen are saved per database; with fewer, or less similar ones, expect less. A wrong query
+  saved as correct would be repeated, so the app lists saved queries where they can be removed.
+
 ### When to trust it
 
 Ask several times, run every submitted query, and keep the result most attempts agree on
 ([`sql_agent/vote.py`](sql_agent/vote.py)). How many agree says a lot about whether the answer is right.
-Measured with our trained model. Five trained checkpoints voting on the full dev set (`python -m eval.vote_runs`):
+Measured as in the app: Qwen3.5-4B, schema shown, asked 5 times (`--attempts 5`), full BIRD dev:
 
-| Checkpoints that agree | Share of questions | Answer is right |
+| Attempts that agree | Share of questions | Answer is right |
 |---|---|---|
-| 5 of 5 | 40% | **76%** |
-| 4 of 5 | 17% | 56% |
-| 3 of 5 | 18% | 40% |
-| 2 of 5 | 14% | 25% |
-| 1 of 5 | 8% | 17% |
+| 5 of 5 | 47% | **85%** |
+| 4 of 5 | 16% | 67% |
+| 3 of 5 | 15% | 46% |
+| 2 of 5 | 11% | 38% |
+| 1 of 5 | 9% | 27% |
 | no answer | 2% | 0% |
 
-- **Voting helps:** 52.4%, against 47.9% for the best single checkpoint (51.9% against 47.0% without the
-  200 selection questions). With three checkpoints: 50.8%, and 73% right when all three agree.
-- **The same holds for one model asked 5 times**, as in the app (schema shown, `--attempts 5`): 5 of 5
-  agree on 46% of questions and are then right 79% of the time; 4 of 5: 56%; 3: 41%; 2: 22%; 1: 5%.
-- **Even full agreement is wrong about one time in four.** Read the SQL before relying on a number.
+- **Voting helps:** 63.9%, against 58.3% with one attempt.
+- **The same pattern held for our trained model**, a little weaker: asked 5 times, 5 of 5 agreed on 46% of
+  questions and were then right 79% of the time; 4 of 5: 56%; 3: 41%; 2: 22%; 1: 5%. Five trained
+  checkpoints voting (`python -m eval.vote_runs`): 52.4% against 47.9% for the best one alone, and 76% right
+  when all five agree.
+- **Even full agreement is wrong about one time in seven**, and more often on unfamiliar data
+  ([above](#on-public-data-imported-like-your-own-files)). Read the SQL before relying on a number.
 
 ### Compared with published work
 
@@ -451,7 +487,8 @@ Next, in this order:
 - [ ] **3. Help the user give context and judge answers**, what decides accuracy on real data:
   - [x] notes suggested from the data: 67% → 80% on 97 questions about public files, 85% with the user's own
     ([details](#notes-suggested-from-the-data-97-questions))
-  - [ ] save corrected SQL as verified examples the model sees next time
+  - [x] saved queries as examples for similar questions: 78 → 87 of 97 with suggested notes
+    ([details](#saved-queries-as-examples))
   - [ ] ask a clarifying question when the attempts disagree
 - [ ] **4. Model registry with a promotion gate**: every new model gets the same evaluation jobs, and replaces
   the served one only if it is significantly better (MLflow), as Qwen3.5-4B replaced our model by hand
@@ -498,9 +535,12 @@ make api            # then open http://localhost:8080
    add what the data can't tell, such as units. The model gets the notes with every question.
 3. **Ask**, with 1, 3 or 5 attempts. The page shows the result, how many attempts agree, and the SQL, which
    you can correct and run again. Results download as CSV.
+4. **Save as correct** when the SQL answers the question, yours or the model's. With every later question, the
+   three saved ones most like it go to the model as examples ([`sql_agent/saved.py`](sql_agent/saved.py)), and the
+   page says which. Saved queries are listed next to the notes, where you can remove them.
 
-Queries are read-only. Your files stay on your machine, but the model sees your question, notes, table
-and column names and the rows it looks up, so **with the model on the HPC, those go there**. This needs
+Queries are read-only. Your files stay on your machine, but the model sees your question, notes, saved queries,
+table and column names and the rows it looks up, so **with the model on the HPC, those go there**. This needs
 a running model: see "Which model the app uses" below.
 
 ### Agent API
@@ -534,7 +574,8 @@ time per query, SQLite memory, rows returned, SQL length and concurrent queries.
 
 The app uses **Qwen3.5-4B** (Apache 2.0, thinking off), not our own trained model. Released in March 2026,
 after this project chose Qwen3-4B, it matches or beats our GRPO-trained model without any training of ours
-(55.3% against 47.9% on BIRD dev, 58.3% against 51.4% with the schema shown; 24 against 22 of the 34
+(55.3% against 47.9% on BIRD dev, 58.3% against 51.4% with the schema shown, 63.9% against 56.0% with
+5 attempts; 24 against 22 of the 34
 real-world questions, 28 against 24 with notes). The app works with any OpenAI-compatible server, so the best free small model can be
 swapped in as new ones appear; the training and evaluation code stay as the record of how to measure that.
 

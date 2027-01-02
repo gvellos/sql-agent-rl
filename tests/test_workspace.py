@@ -58,13 +58,38 @@ def test_add_a_file_and_ask_about_it(tmp_path, toy_db):
     c.put("/api/databases/sales/notes", json={"text": "amount is in DKK"})
     assert c.get("/api/databases/sales/schema").json()["notes"] == "amount is in DKK"
     assert ask(c, evidence="all days")["result"]["rows"] == [[13.0]]
-    assert scripts.prompts == ["Question: Total?\nHint: amount is in DKK all days"]
+    assert scripts.prompts == ["Question: Total?\nHint: amount is in DKK\nall days"]
 
     c.put("/api/databases/sales/files/staff.csv", content="name\nAda\n")       # a second table
     assert [t["name"] for t in c.get("/api/databases/sales/schema").json()["tables"]] == ["my_sales", "staff"]
     assert c.get("/api/databases/sales/schema").json()["notes"] == "amount is in DKK"
     assert c.delete("/api/databases/sales").status_code == 200
     assert [d["id"] for d in c.get("/api/databases").json()] == ["shop"]
+
+
+def test_saved_queries_go_with_similar_questions(tmp_path, toy_db):
+    scripts = Scripts(submit("SELECT SUM(amount) FROM my_sales"), submit("SELECT COUNT(*) FROM my_sales"))
+    c = app(tmp_path, toy_db, scripts)
+    c.put("/api/databases/sales/files/my sales.csv", content=CSV)
+    url = "/api/databases/sales/saved-queries"
+    r = c.put(url, json={"question": "Total amount in January?", "sql": "SELECT nope FROM my_sales"})
+    assert r.status_code == 400 and "doesn't run" in r.json()["detail"]
+    sql = "SELECT SUM(amount) FROM my_sales WHERE day LIKE '%-01-%'"
+    assert c.put(url, json={"question": "Total amount in January?", "sql": sql}).status_code == 200
+    c.put(url, json={"question": "Who is Bob?", "sql": "SELECT * FROM my_sales WHERE name = 'Bob'"})
+    saved = c.put(url, json={"question": "total amount in january", "sql": sql + " "}).json()   # same question
+    assert [x["question"] for x in saved] == ["total amount in january", "Who is Bob?"]   # newest first
+
+    a = ask(c, question="Total amount?")
+    assert a["saved_examples"] == ["total amount in january"]
+    assert scripts.prompts[0] == ("Question: Total amount?\nHint: Queries the user checked as correct, for similar "
+                                  f"questions (adapt them to this question):\n\nQuestion: total amount in january\nSQL: {sql}")
+    assert ask(c, question="How many rows?")["saved_examples"] == []     # shares no word with a saved one
+    assert scripts.prompts[1] == "Question: How many rows?"
+
+    assert c.delete(f"{url}/{saved[1]['id']}").json() == saved[:1]
+    assert c.delete(f"{url}/{saved[1]['id']}").status_code == 404
+    assert c.get("/api/databases/shop/saved-queries").status_code == 404   # built-in: nowhere to keep them
 
 
 def test_a_failed_import_keeps_the_old_data(tmp_path, toy_db):

@@ -43,6 +43,10 @@ DATASETS = {
     "realworld-notes": ("data/realworld/questions_notes.json", "data/realworld/databases"),   # + the owner's notes
     "realworld-autonotes": ("data/realworld/questions_autonotes.json", "data/realworld/databases"),   # + notes suggested from the data
     "realworld-bothnotes": ("data/realworld/questions_bothnotes.json", "data/realworld/databases"),   # + both
+    # + saved queries: the right SQL of the other questions on the same database (sql_agent/saved.py)
+    "realworld-saved": ("data/realworld/questions_saved.json", "data/realworld/databases"),
+    "realworld-autosaved": ("data/realworld/questions_autosaved.json", "data/realworld/databases"),
+    "realworld-bothsaved": ("data/realworld/questions_bothsaved.json", "data/realworld/databases"),
     "bird-1106": ("data/bird/dev_20251106/dev.json", "data/bird/dev/dev_databases"),
 }
 

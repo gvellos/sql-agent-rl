@@ -36,7 +36,13 @@
           <div class="notes-head"><label class="notes-label" for="notes">Notes for the model</label>
             <button id="suggest-notes" type="button" class="link">Suggest from the data</button></div>
           <textarea id="notes" rows="4" maxlength="2000" placeholder="What the names mean, e.g. 'amount is in DKK; status 3 = cancelled'"></textarea>
-          <div class="own-row"><span id="notes-state" class="muted"></span>
+          <div class="own-row"><span id="notes-state" class="muted"></span></div>
+          <details id="saved-box" class="saved">
+            <summary>Saved queries <span id="saved-count" class="muted"></span></summary>
+            <p class="muted">Queries you marked as correct. The most similar ones go with each question as examples.</p>
+            <ul id="saved-list"></ul>
+          </details>
+          <div class="own-row"><span></span>
             <button id="delete-db" type="button" class="link danger">Delete this database</button></div>
         </div>
       </section>

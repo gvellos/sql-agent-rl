@@ -177,6 +177,15 @@ pre.sql { white-space: pre-wrap; overflow-wrap: anywhere; }
   background: var(--surface); color: var(--text); font: inherit; font-size: 13px; resize: vertical;
 }
 .own-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+.saved { margin-top: 6px; font-size: 13px; }
+.saved summary { cursor: pointer; color: var(--muted); }
+.saved p { margin: 6px 0; }
+.saved ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.saved li { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; overflow-wrap: anywhere; }
+.saved li button.link { flex: none; padding: 0; }
+.saved + .own-row { margin-top: 10px; }
+.sql-actions { display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+.sql-actions .muted { font-size: 13px; }
 button.link { border: 0; background: none; padding: 4px 0; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; }
 button.link:hover { text-decoration: underline; }
 button.link.danger { color: var(--bad); }
