@@ -11,6 +11,10 @@ an app with a sandboxed Kubernetes deployment.**
 
 **[Report](docs/report.md)** · [Detailed results](docs/results.md) · [Guide](docs/guide.md)
 
+<p align="center"><img src="docs/app.png" alt="The app answering a question about Statistics Denmark's population file" width="880"></p>
+<p align="center"><sub>Statistics Denmark's population file, imported as exported. The user fixed an earlier answer and saved it as
+correct; this similar question gets it as an example and comes out right. 2 of 3 attempts agree, so the app asks to check the SQL.</sub></p>
+
 ## Highlights
 
 - **Reinforcement learning from scratch.** An own GRPO training loop (vLLM rollouts, LoRA, one GPU) takes Qwen3-4B
