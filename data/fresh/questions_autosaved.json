@@ -1,0 +1,306 @@
+[
+ {
+  "question_id": 0,
+  "db_id": "doedsfald",
+  "question": "Hvor mange døde i Danmark i 2024?",
+  "evidence": "DODA1_doede.ÅRSAG: 'I ALT' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.ALDER: 'Alder i alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN: 'I alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN is one of: I alt, Mænd, Kvinder.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: Hvor mange døde i alt i 2020?\nSQL: SELECT INDHOLD FROM DODA1_doede WHERE ÅRSAG = 'I ALT' AND ALDER = 'Alder i alt' AND KØN = 'I alt' AND TID = 2020",
+  "SQL": "SELECT INDHOLD FROM DODA1_doede WHERE ÅRSAG = 'I ALT' AND ALDER = 'Alder i alt' AND KØN = 'I alt' AND TID = 2024",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 1,
+  "db_id": "doedsfald",
+  "question": "How many women died of cancer in 2023?",
+  "evidence": "DODA1_doede.ÅRSAG: 'I ALT' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.ALDER: 'Alder i alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN: 'I alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN is one of: I alt, Mænd, Kvinder.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many women died in 2021?\nSQL: SELECT INDHOLD FROM DODA1_doede WHERE ÅRSAG = 'I ALT' AND ALDER = 'Alder i alt' AND KØN = 'Kvinder' AND TID = 2021",
+  "SQL": "SELECT INDHOLD FROM DODA1_doede WHERE ÅRSAG = 'A-02 Kræft' AND ALDER = 'Alder i alt' AND KØN = 'Kvinder' AND TID = 2023",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 2,
+  "db_id": "doedsfald",
+  "question": "How many people died of Covid-19 in 2022?",
+  "evidence": "DODA1_doede.ÅRSAG: 'I ALT' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.ALDER: 'Alder i alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN: 'I alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN is one of: I alt, Mænd, Kvinder.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many women died in 2021?\nSQL: SELECT INDHOLD FROM DODA1_doede WHERE ÅRSAG = 'I ALT' AND ALDER = 'Alder i alt' AND KØN = 'Kvinder' AND TID = 2021\n\nQuestion: Deaths by age group in 2022\nSQL: SELECT ALDER, INDHOLD FROM DODA1_doede WHERE ÅRSAG = 'I ALT' AND KØN = 'I alt' AND TID = 2022 AND ALDER <> 'Alder i alt'",
+  "SQL": "SELECT INDHOLD FROM DODA1_doede WHERE ÅRSAG LIKE 'A-23x%' AND ALDER = 'Alder i alt' AND KØN = 'I alt' AND TID = 2022",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 3,
+  "db_id": "doedsfald",
+  "question": "How many men died by suicide in the years 2020 to 2024 together?",
+  "evidence": "DODA1_doede.ÅRSAG: 'I ALT' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.ALDER: 'Alder i alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN: 'I alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN is one of: I alt, Mænd, Kvinder.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many women died in 2021?\nSQL: SELECT INDHOLD FROM DODA1_doede WHERE ÅRSAG = 'I ALT' AND ALDER = 'Alder i alt' AND KØN = 'Kvinder' AND TID = 2021\n\nQuestion: Hvor mange døde i alt i 2020?\nSQL: SELECT INDHOLD FROM DODA1_doede WHERE ÅRSAG = 'I ALT' AND ALDER = 'Alder i alt' AND KØN = 'I alt' AND TID = 2020",
+  "SQL": "SELECT SUM(INDHOLD) FROM DODA1_doede WHERE ÅRSAG LIKE 'A-20 %' AND ALDER = 'Alder i alt' AND KØN = 'Mænd'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 4,
+  "db_id": "doedsfald",
+  "question": "How many children under 15 died in 2024?",
+  "evidence": "DODA1_doede.ÅRSAG: 'I ALT' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.ALDER: 'Alder i alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN: 'I alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN is one of: I alt, Mænd, Kvinder.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many women died in 2021?\nSQL: SELECT INDHOLD FROM DODA1_doede WHERE ÅRSAG = 'I ALT' AND ALDER = 'Alder i alt' AND KØN = 'Kvinder' AND TID = 2021",
+  "SQL": "SELECT SUM(INDHOLD) FROM DODA1_doede WHERE ÅRSAG = 'I ALT' AND KØN = 'I alt' AND TID = 2024 AND ALDER IN ('0 år', '1-4 år', '5-9 år', '10-14 år')",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 5,
+  "db_id": "doedsfald",
+  "question": "Which cause of death killed the most people aged 85 and over in 2024?",
+  "evidence": "DODA1_doede.ÅRSAG: 'I ALT' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.ALDER: 'Alder i alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN: 'I alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN is one of: I alt, Mænd, Kvinder.",
+  "SQL": "SELECT ÅRSAG FROM DODA1_doede WHERE ÅRSAG <> 'I ALT' AND ALDER = '85 år og derover' AND KØN = 'I alt' AND TID = 2024 ORDER BY INDHOLD DESC LIMIT 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 6,
+  "db_id": "doedsfald",
+  "question": "What percentage of all deaths in 2024 were from cancer? Round to one decimal.",
+  "evidence": "DODA1_doede.ÅRSAG: 'I ALT' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.ALDER: 'Alder i alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN: 'I alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN is one of: I alt, Mænd, Kvinder.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: Deaths by age group in 2022\nSQL: SELECT ALDER, INDHOLD FROM DODA1_doede WHERE ÅRSAG = 'I ALT' AND KØN = 'I alt' AND TID = 2022 AND ALDER <> 'Alder i alt'\n\nQuestion: Deaths from heart disease each year\nSQL: SELECT TID, INDHOLD FROM DODA1_doede WHERE ÅRSAG = 'A-08 Hjertesygdomme' AND ALDER = 'Alder i alt' AND KØN = 'I alt' ORDER BY TID",
+  "SQL": "SELECT ROUND(100.0 * SUM(CASE WHEN ÅRSAG = 'A-02 Kræft' THEN INDHOLD END) / SUM(CASE WHEN ÅRSAG = 'I ALT' THEN INDHOLD END), 1) FROM DODA1_doede WHERE ALDER = 'Alder i alt' AND KØN = 'I alt' AND TID = 2024",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 7,
+  "db_id": "doedsfald",
+  "question": "In which year from 2020 to 2024 did the most people die in accidents?",
+  "evidence": "DODA1_doede.ÅRSAG: 'I ALT' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.ALDER: 'Alder i alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN: 'I alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN is one of: I alt, Mænd, Kvinder.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: Deaths from heart disease each year\nSQL: SELECT TID, INDHOLD FROM DODA1_doede WHERE ÅRSAG = 'A-08 Hjertesygdomme' AND ALDER = 'Alder i alt' AND KØN = 'I alt' ORDER BY TID\n\nQuestion: Hvor mange døde i alt i 2020?\nSQL: SELECT INDHOLD FROM DODA1_doede WHERE ÅRSAG = 'I ALT' AND ALDER = 'Alder i alt' AND KØN = 'I alt' AND TID = 2020",
+  "SQL": "SELECT TID FROM DODA1_doede WHERE ÅRSAG = 'A-19 Ulykker' AND ALDER = 'Alder i alt' AND KØN = 'I alt' ORDER BY INDHOLD DESC LIMIT 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 8,
+  "db_id": "doedsfald",
+  "question": "How many more men than women died in 2024?",
+  "evidence": "DODA1_doede.ÅRSAG: 'I ALT' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.ALDER: 'Alder i alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN: 'I alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN is one of: I alt, Mænd, Kvinder.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many women died in 2021?\nSQL: SELECT INDHOLD FROM DODA1_doede WHERE ÅRSAG = 'I ALT' AND ALDER = 'Alder i alt' AND KØN = 'Kvinder' AND TID = 2021",
+  "SQL": "SELECT SUM(CASE WHEN KØN = 'Mænd' THEN INDHOLD ELSE -INDHOLD END) FROM DODA1_doede WHERE ÅRSAG = 'I ALT' AND ALDER = 'Alder i alt' AND KØN IN ('Mænd', 'Kvinder') AND TID = 2024",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 9,
+  "db_id": "doedsfald",
+  "question": "Hvor mange kvinder på 85 år og derover døde af hjertesygdomme i 2024?",
+  "evidence": "DODA1_doede.ÅRSAG: 'I ALT' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.ALDER: 'Alder i alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN: 'I alt' holds the total of the other rows: leave it out when adding up or ranking them, or use it alone.\nDODA1_doede.KØN is one of: I alt, Mænd, Kvinder.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: Hvor mange døde i alt i 2020?\nSQL: SELECT INDHOLD FROM DODA1_doede WHERE ÅRSAG = 'I ALT' AND ALDER = 'Alder i alt' AND KØN = 'I alt' AND TID = 2020",
+  "SQL": "SELECT INDHOLD FROM DODA1_doede WHERE ÅRSAG = 'A-08 Hjertesygdomme' AND ALDER = '85 år og derover' AND KØN = 'Kvinder' AND TID = 2024",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 10,
+  "db_id": "turisme",
+  "question": "How many nights did foreign guests spend in Danish hotels and other tourist accommodation in July 2025?",
+  "evidence": "Queries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: Nights in Denmark in January 2025, all guests\nSQL: SELECT _2025_01 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,DK'\n\nQuestion: Nights by foreign guests per country in June 2024, without the EU total\nSQL: SELECT substr(freq_c_resid_unit_nace_r2_geo_TIME_PERIOD, 20) AS country, _2024_06 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD LIKE 'M,FOR,%' AND freq_c_resid_unit_nace_r2_geo_TIME_PERIOD NOT LIKE '%EU27_2020' ORDER BY _2024_06 DESC\n\nQuestion: Domestic nights in Norway in the summer months of 2025\nSQL: SELECT _2025_06, _2025_07, _2025_08 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,DOM,NR,I551-I553,NO'",
+  "SQL": "SELECT _2025_07 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,FOR,NR,I551-I553,DK'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 11,
+  "db_id": "turisme",
+  "question": "How many nights did guests spend in tourist accommodation in Denmark in 2024, all months and all guests together?",
+  "evidence": "Queries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: Nights in Denmark in January 2025, all guests\nSQL: SELECT _2025_01 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,DK'\n\nQuestion: Total nights in Sweden in 2023, all guests\nSQL: SELECT CAST(_2023_01 AS INTEGER) + CAST(_2023_02 AS INTEGER) + CAST(_2023_03 AS INTEGER) + CAST(_2023_04 AS INTEGER) + CAST(_2023_05 AS INTEGER) + CAST(_2023_06 AS INTEGER) + CAST(_2023_07 AS INTEGER) + CAST(_2023_08 AS INTEGER) + CAST(_2023_09 AS INTEGER) + CAST(_2023_10 AS INTEGER) + CAST(_2023_11 AS INTEGER) + CAST(_2023_12 AS INTEGER) FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,SE'\n\nQuestion: Nights by foreign guests per country in June 2024, without the EU total\nSQL: SELECT substr(freq_c_resid_unit_nace_r2_geo_TIME_PERIOD, 20) AS country, _2024_06 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD LIKE 'M,FOR,%' AND freq_c_resid_unit_nace_r2_geo_TIME_PERIOD NOT LIKE '%EU27_2020' ORDER BY _2024_06 DESC",
+  "SQL": "SELECT CAST(_2024_01 AS INTEGER) + CAST(_2024_02 AS INTEGER) + CAST(_2024_03 AS INTEGER) + CAST(_2024_04 AS INTEGER) + CAST(_2024_05 AS INTEGER) + CAST(_2024_06 AS INTEGER) + CAST(_2024_07 AS INTEGER) + CAST(_2024_08 AS INTEGER) + CAST(_2024_09 AS INTEGER) + CAST(_2024_10 AS INTEGER) + CAST(_2024_11 AS INTEGER) + CAST(_2024_12 AS INTEGER) FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,DK'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 12,
+  "db_id": "turisme",
+  "question": "Which country, not counting the EU total, had the most nights spent by all guests in August 2025? Give its country code.",
+  "evidence": "Queries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: Nights by foreign guests per country in June 2024, without the EU total\nSQL: SELECT substr(freq_c_resid_unit_nace_r2_geo_TIME_PERIOD, 20) AS country, _2024_06 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD LIKE 'M,FOR,%' AND freq_c_resid_unit_nace_r2_geo_TIME_PERIOD NOT LIKE '%EU27_2020' ORDER BY _2024_06 DESC\n\nQuestion: Total nights in Sweden in 2023, all guests\nSQL: SELECT CAST(_2023_01 AS INTEGER) + CAST(_2023_02 AS INTEGER) + CAST(_2023_03 AS INTEGER) + CAST(_2023_04 AS INTEGER) + CAST(_2023_05 AS INTEGER) + CAST(_2023_06 AS INTEGER) + CAST(_2023_07 AS INTEGER) + CAST(_2023_08 AS INTEGER) + CAST(_2023_09 AS INTEGER) + CAST(_2023_10 AS INTEGER) + CAST(_2023_11 AS INTEGER) + CAST(_2023_12 AS INTEGER) FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,SE'\n\nQuestion: Nights in Denmark in January 2025, all guests\nSQL: SELECT _2025_01 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,DK'",
+  "SQL": "SELECT substr(freq_c_resid_unit_nace_r2_geo_TIME_PERIOD, instr(freq_c_resid_unit_nace_r2_geo_TIME_PERIOD, 'I553,') + 5) FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD LIKE 'M,TOTAL,%' AND freq_c_resid_unit_nace_r2_geo_TIME_PERIOD NOT LIKE '%EU27_2020' ORDER BY _2025_08 DESC LIMIT 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 13,
+  "db_id": "turisme",
+  "question": "In Sweden, what percentage of the nights in 2025 were spent by foreign guests? Round to one decimal.",
+  "evidence": "Queries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: Total nights in Sweden in 2023, all guests\nSQL: SELECT CAST(_2023_01 AS INTEGER) + CAST(_2023_02 AS INTEGER) + CAST(_2023_03 AS INTEGER) + CAST(_2023_04 AS INTEGER) + CAST(_2023_05 AS INTEGER) + CAST(_2023_06 AS INTEGER) + CAST(_2023_07 AS INTEGER) + CAST(_2023_08 AS INTEGER) + CAST(_2023_09 AS INTEGER) + CAST(_2023_10 AS INTEGER) + CAST(_2023_11 AS INTEGER) + CAST(_2023_12 AS INTEGER) FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,SE'\n\nQuestion: Nights in Denmark in January 2025, all guests\nSQL: SELECT _2025_01 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,DK'\n\nQuestion: Nights by foreign guests per country in June 2024, without the EU total\nSQL: SELECT substr(freq_c_resid_unit_nace_r2_geo_TIME_PERIOD, 20) AS country, _2024_06 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD LIKE 'M,FOR,%' AND freq_c_resid_unit_nace_r2_geo_TIME_PERIOD NOT LIKE '%EU27_2020' ORDER BY _2024_06 DESC",
+  "SQL": "SELECT ROUND(100.0 * SUM(CASE WHEN freq_c_resid_unit_nace_r2_geo_TIME_PERIOD LIKE 'M,FOR,%' THEN CAST(_2025_01 AS INTEGER) + CAST(_2025_02 AS INTEGER) + CAST(_2025_03 AS INTEGER) + CAST(_2025_04 AS INTEGER) + CAST(_2025_05 AS INTEGER) + CAST(_2025_06 AS INTEGER) + CAST(_2025_07 AS INTEGER) + CAST(_2025_08 AS INTEGER) + CAST(_2025_09 AS INTEGER) + CAST(_2025_10 AS INTEGER) + CAST(_2025_11 AS INTEGER) + CAST(_2025_12 AS INTEGER) END) / SUM(CASE WHEN freq_c_resid_unit_nace_r2_geo_TIME_PERIOD LIKE 'M,TOTAL,%' THEN CAST(_2025_01 AS INTEGER) + CAST(_2025_02 AS INTEGER) + CAST(_2025_03 AS INTEGER) + CAST(_2025_04 AS INTEGER) + CAST(_2025_05 AS INTEGER) + CAST(_2025_06 AS INTEGER) + CAST(_2025_07 AS INTEGER) + CAST(_2025_08 AS INTEGER) + CAST(_2025_09 AS INTEGER) + CAST(_2025_10 AS INTEGER) + CAST(_2025_11 AS INTEGER) + CAST(_2025_12 AS INTEGER) END), 1) FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD LIKE '%,SE'",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 14,
+  "db_id": "turisme",
+  "question": "How many nights did all guests spend in tourist accommodation in France in December 2023?",
+  "evidence": "Queries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: Total nights in Sweden in 2023, all guests\nSQL: SELECT CAST(_2023_01 AS INTEGER) + CAST(_2023_02 AS INTEGER) + CAST(_2023_03 AS INTEGER) + CAST(_2023_04 AS INTEGER) + CAST(_2023_05 AS INTEGER) + CAST(_2023_06 AS INTEGER) + CAST(_2023_07 AS INTEGER) + CAST(_2023_08 AS INTEGER) + CAST(_2023_09 AS INTEGER) + CAST(_2023_10 AS INTEGER) + CAST(_2023_11 AS INTEGER) + CAST(_2023_12 AS INTEGER) FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,SE'\n\nQuestion: Nights in Denmark in January 2025, all guests\nSQL: SELECT _2025_01 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,DK'\n\nQuestion: Nights by foreign guests per country in June 2024, without the EU total\nSQL: SELECT substr(freq_c_resid_unit_nace_r2_geo_TIME_PERIOD, 20) AS country, _2024_06 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD LIKE 'M,FOR,%' AND freq_c_resid_unit_nace_r2_geo_TIME_PERIOD NOT LIKE '%EU27_2020' ORDER BY _2024_06 DESC",
+  "SQL": "SELECT CAST(_2023_12 AS INTEGER) FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,FR'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 15,
+  "db_id": "turisme",
+  "question": "How many more nights did all guests spend in Italy in July 2025 than in July 2019?",
+  "evidence": "Queries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: Nights in Denmark in January 2025, all guests\nSQL: SELECT _2025_01 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,DK'\n\nQuestion: Total nights in Sweden in 2023, all guests\nSQL: SELECT CAST(_2023_01 AS INTEGER) + CAST(_2023_02 AS INTEGER) + CAST(_2023_03 AS INTEGER) + CAST(_2023_04 AS INTEGER) + CAST(_2023_05 AS INTEGER) + CAST(_2023_06 AS INTEGER) + CAST(_2023_07 AS INTEGER) + CAST(_2023_08 AS INTEGER) + CAST(_2023_09 AS INTEGER) + CAST(_2023_10 AS INTEGER) + CAST(_2023_11 AS INTEGER) + CAST(_2023_12 AS INTEGER) FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,SE'\n\nQuestion: Domestic nights in Norway in the summer months of 2025\nSQL: SELECT _2025_06, _2025_07, _2025_08 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,DOM,NR,I551-I553,NO'",
+  "SQL": "SELECT _2025_07 - _2019_07 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,IT'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 16,
+  "db_id": "turisme",
+  "question": "How many nights did foreign guests spend in July 2026 in the eight countries in the file together (not the EU total)?",
+  "evidence": "Queries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: Nights by foreign guests per country in June 2024, without the EU total\nSQL: SELECT substr(freq_c_resid_unit_nace_r2_geo_TIME_PERIOD, 20) AS country, _2024_06 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD LIKE 'M,FOR,%' AND freq_c_resid_unit_nace_r2_geo_TIME_PERIOD NOT LIKE '%EU27_2020' ORDER BY _2024_06 DESC\n\nQuestion: Total nights in Sweden in 2023, all guests\nSQL: SELECT CAST(_2023_01 AS INTEGER) + CAST(_2023_02 AS INTEGER) + CAST(_2023_03 AS INTEGER) + CAST(_2023_04 AS INTEGER) + CAST(_2023_05 AS INTEGER) + CAST(_2023_06 AS INTEGER) + CAST(_2023_07 AS INTEGER) + CAST(_2023_08 AS INTEGER) + CAST(_2023_09 AS INTEGER) + CAST(_2023_10 AS INTEGER) + CAST(_2023_11 AS INTEGER) + CAST(_2023_12 AS INTEGER) FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,SE'\n\nQuestion: Nights in Denmark in January 2025, all guests\nSQL: SELECT _2025_01 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,DK'",
+  "SQL": "SELECT SUM(_2026_07) FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD LIKE 'M,FOR,%' AND freq_c_resid_unit_nace_r2_geo_TIME_PERIOD NOT LIKE '%EU27_2020'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 17,
+  "db_id": "turisme",
+  "question": "How many more nights did all guests spend in Denmark in June to August 2026 than in June to August 2025?",
+  "evidence": "Queries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: Nights in Denmark in January 2025, all guests\nSQL: SELECT _2025_01 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,DK'\n\nQuestion: Total nights in Sweden in 2023, all guests\nSQL: SELECT CAST(_2023_01 AS INTEGER) + CAST(_2023_02 AS INTEGER) + CAST(_2023_03 AS INTEGER) + CAST(_2023_04 AS INTEGER) + CAST(_2023_05 AS INTEGER) + CAST(_2023_06 AS INTEGER) + CAST(_2023_07 AS INTEGER) + CAST(_2023_08 AS INTEGER) + CAST(_2023_09 AS INTEGER) + CAST(_2023_10 AS INTEGER) + CAST(_2023_11 AS INTEGER) + CAST(_2023_12 AS INTEGER) FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,SE'\n\nQuestion: Nights by foreign guests per country in June 2024, without the EU total\nSQL: SELECT substr(freq_c_resid_unit_nace_r2_geo_TIME_PERIOD, 20) AS country, _2024_06 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD LIKE 'M,FOR,%' AND freq_c_resid_unit_nace_r2_geo_TIME_PERIOD NOT LIKE '%EU27_2020' ORDER BY _2024_06 DESC",
+  "SQL": "SELECT (CAST(_2026_06 AS INTEGER) + CAST(_2026_07 AS INTEGER) + CAST(_2026_08 AS INTEGER)) - (CAST(_2025_06 AS INTEGER) + CAST(_2025_07 AS INTEGER) + CAST(_2025_08 AS INTEGER)) FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,DK'",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 18,
+  "db_id": "turisme",
+  "question": "How many nights did Norwegians spend in tourist accommodation in Norway in December 2025?",
+  "evidence": "Queries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: Domestic nights in Norway in the summer months of 2025\nSQL: SELECT _2025_06, _2025_07, _2025_08 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,DOM,NR,I551-I553,NO'\n\nQuestion: Nights in Denmark in January 2025, all guests\nSQL: SELECT _2025_01 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,DK'\n\nQuestion: Total nights in Sweden in 2023, all guests\nSQL: SELECT CAST(_2023_01 AS INTEGER) + CAST(_2023_02 AS INTEGER) + CAST(_2023_03 AS INTEGER) + CAST(_2023_04 AS INTEGER) + CAST(_2023_05 AS INTEGER) + CAST(_2023_06 AS INTEGER) + CAST(_2023_07 AS INTEGER) + CAST(_2023_08 AS INTEGER) + CAST(_2023_09 AS INTEGER) + CAST(_2023_10 AS INTEGER) + CAST(_2023_11 AS INTEGER) + CAST(_2023_12 AS INTEGER) FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,TOTAL,NR,I551-I553,SE'",
+  "SQL": "SELECT _2025_12 FROM estat_tour_occ_nim WHERE freq_c_resid_unit_nace_r2_geo_TIME_PERIOD = 'M,DOM,NR,I551-I553,NO'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 19,
+  "db_id": "jordskaelv",
+  "question": "How many earthquakes of magnitude 7 or more were there in 2025?",
+  "evidence": "earthquakes_2025.time is a timestamp kept as text, such as 2025-12-31T14:26:57.992Z; compare with substr() or strftime().\nearthquakes_2025.magType is one of: mww, mb, ml, mwr, mwb, mw.\nearthquakes_2025.net is one of: us, ak, pr, tx, ci.\nearthquakes_2025.updated is a timestamp kept as text, such as 2026-04-01T22:48:47.040Z; compare with substr() or strftime().\nearthquakes_2025.type is one of: earthquake, landslide.\nearthquakes_2025.status is always 'reviewed'.\nearthquakes_2025.locationSource is one of: us, ak, spec, pr, tx, ci.\nearthquakes_2025.magSource is one of: us, ak, pr, tx, ci.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many earthquakes of magnitude 6 or more were there?\nSQL: SELECT COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' AND mag >= 6\n\nQuestion: Earthquakes in Chile\nSQL: SELECT time, mag, place FROM earthquakes_2025 WHERE type = 'earthquake' AND place LIKE '%Chile%'\n\nQuestion: Earthquakes per month\nSQL: SELECT substr(time, 1, 7) AS month, COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' GROUP BY month ORDER BY month",
+  "SQL": "SELECT COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' AND mag >= 7",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 20,
+  "db_id": "jordskaelv",
+  "question": "How many earthquakes were there in July 2025?",
+  "evidence": "earthquakes_2025.time is a timestamp kept as text, such as 2025-12-31T14:26:57.992Z; compare with substr() or strftime().\nearthquakes_2025.magType is one of: mww, mb, ml, mwr, mwb, mw.\nearthquakes_2025.net is one of: us, ak, pr, tx, ci.\nearthquakes_2025.updated is a timestamp kept as text, such as 2026-04-01T22:48:47.040Z; compare with substr() or strftime().\nearthquakes_2025.type is one of: earthquake, landslide.\nearthquakes_2025.status is always 'reviewed'.\nearthquakes_2025.locationSource is one of: us, ak, spec, pr, tx, ci.\nearthquakes_2025.magSource is one of: us, ak, pr, tx, ci.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many earthquakes of magnitude 6 or more were there?\nSQL: SELECT COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' AND mag >= 6\n\nQuestion: Earthquakes in Chile\nSQL: SELECT time, mag, place FROM earthquakes_2025 WHERE type = 'earthquake' AND place LIKE '%Chile%'\n\nQuestion: Earthquakes per month\nSQL: SELECT substr(time, 1, 7) AS month, COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' GROUP BY month ORDER BY month",
+  "SQL": "SELECT COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' AND time LIKE '2025-07%'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 21,
+  "db_id": "jordskaelv",
+  "question": "What was the magnitude of the strongest earthquake in Japan in 2025?",
+  "evidence": "earthquakes_2025.time is a timestamp kept as text, such as 2025-12-31T14:26:57.992Z; compare with substr() or strftime().\nearthquakes_2025.magType is one of: mww, mb, ml, mwr, mwb, mw.\nearthquakes_2025.net is one of: us, ak, pr, tx, ci.\nearthquakes_2025.updated is a timestamp kept as text, such as 2026-04-01T22:48:47.040Z; compare with substr() or strftime().\nearthquakes_2025.type is one of: earthquake, landslide.\nearthquakes_2025.status is always 'reviewed'.\nearthquakes_2025.locationSource is one of: us, ak, spec, pr, tx, ci.\nearthquakes_2025.magSource is one of: us, ak, pr, tx, ci.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: The five strongest earthquakes\nSQL: SELECT time, mag, place FROM earthquakes_2025 WHERE type = 'earthquake' ORDER BY mag DESC LIMIT 5\n\nQuestion: How many earthquakes of magnitude 6 or more were there?\nSQL: SELECT COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' AND mag >= 6",
+  "SQL": "SELECT MAX(mag) FROM earthquakes_2025 WHERE type = 'earthquake' AND place LIKE '%Japan%'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 22,
+  "db_id": "jordskaelv",
+  "question": "How many earthquakes were deeper than 300 km?",
+  "evidence": "earthquakes_2025.time is a timestamp kept as text, such as 2025-12-31T14:26:57.992Z; compare with substr() or strftime().\nearthquakes_2025.magType is one of: mww, mb, ml, mwr, mwb, mw.\nearthquakes_2025.net is one of: us, ak, pr, tx, ci.\nearthquakes_2025.updated is a timestamp kept as text, such as 2026-04-01T22:48:47.040Z; compare with substr() or strftime().\nearthquakes_2025.type is one of: earthquake, landslide.\nearthquakes_2025.status is always 'reviewed'.\nearthquakes_2025.locationSource is one of: us, ak, spec, pr, tx, ci.\nearthquakes_2025.magSource is one of: us, ak, pr, tx, ci.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many earthquakes of magnitude 6 or more were there?\nSQL: SELECT COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' AND mag >= 6\n\nQuestion: Earthquakes in Chile\nSQL: SELECT time, mag, place FROM earthquakes_2025 WHERE type = 'earthquake' AND place LIKE '%Chile%'\n\nQuestion: Earthquakes per month\nSQL: SELECT substr(time, 1, 7) AS month, COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' GROUP BY month ORDER BY month",
+  "SQL": "SELECT COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' AND depth > 300",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 23,
+  "db_id": "jordskaelv",
+  "question": "What was the average magnitude of the earthquakes in the file? Round to two decimals.",
+  "evidence": "earthquakes_2025.time is a timestamp kept as text, such as 2025-12-31T14:26:57.992Z; compare with substr() or strftime().\nearthquakes_2025.magType is one of: mww, mb, ml, mwr, mwb, mw.\nearthquakes_2025.net is one of: us, ak, pr, tx, ci.\nearthquakes_2025.updated is a timestamp kept as text, such as 2026-04-01T22:48:47.040Z; compare with substr() or strftime().\nearthquakes_2025.type is one of: earthquake, landslide.\nearthquakes_2025.status is always 'reviewed'.\nearthquakes_2025.locationSource is one of: us, ak, spec, pr, tx, ci.\nearthquakes_2025.magSource is one of: us, ak, pr, tx, ci.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many earthquakes of magnitude 6 or more were there?\nSQL: SELECT COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' AND mag >= 6\n\nQuestion: Earthquakes in Chile\nSQL: SELECT time, mag, place FROM earthquakes_2025 WHERE type = 'earthquake' AND place LIKE '%Chile%'\n\nQuestion: Earthquakes per month\nSQL: SELECT substr(time, 1, 7) AS month, COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' GROUP BY month ORDER BY month",
+  "SQL": "SELECT ROUND(AVG(mag), 2) FROM earthquakes_2025 WHERE type = 'earthquake'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 24,
+  "db_id": "jordskaelv",
+  "question": "How many earthquakes happened in the 24 hours after the magnitude 8.8 earthquake in Kamchatka, not counting that one?",
+  "evidence": "earthquakes_2025.time is a timestamp kept as text, such as 2025-12-31T14:26:57.992Z; compare with substr() or strftime().\nearthquakes_2025.magType is one of: mww, mb, ml, mwr, mwb, mw.\nearthquakes_2025.net is one of: us, ak, pr, tx, ci.\nearthquakes_2025.updated is a timestamp kept as text, such as 2026-04-01T22:48:47.040Z; compare with substr() or strftime().\nearthquakes_2025.type is one of: earthquake, landslide.\nearthquakes_2025.status is always 'reviewed'.\nearthquakes_2025.locationSource is one of: us, ak, spec, pr, tx, ci.\nearthquakes_2025.magSource is one of: us, ak, pr, tx, ci.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many earthquakes of magnitude 6 or more were there?\nSQL: SELECT COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' AND mag >= 6\n\nQuestion: Earthquakes in Chile\nSQL: SELECT time, mag, place FROM earthquakes_2025 WHERE type = 'earthquake' AND place LIKE '%Chile%'\n\nQuestion: Earthquakes per month\nSQL: SELECT substr(time, 1, 7) AS month, COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' GROUP BY month ORDER BY month",
+  "SQL": "SELECT COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' AND julianday(time) > (SELECT julianday(time) FROM earthquakes_2025 WHERE mag = 8.8) AND julianday(time) <= (SELECT julianday(time) + 1 FROM earthquakes_2025 WHERE mag = 8.8)",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 25,
+  "db_id": "jordskaelv",
+  "question": "How many earthquakes happened on 1 January 2025, Danish time?",
+  "evidence": "earthquakes_2025.time is a timestamp kept as text, such as 2025-12-31T14:26:57.992Z; compare with substr() or strftime().\nearthquakes_2025.magType is one of: mww, mb, ml, mwr, mwb, mw.\nearthquakes_2025.net is one of: us, ak, pr, tx, ci.\nearthquakes_2025.updated is a timestamp kept as text, such as 2026-04-01T22:48:47.040Z; compare with substr() or strftime().\nearthquakes_2025.type is one of: earthquake, landslide.\nearthquakes_2025.status is always 'reviewed'.\nearthquakes_2025.locationSource is one of: us, ak, spec, pr, tx, ci.\nearthquakes_2025.magSource is one of: us, ak, pr, tx, ci.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many earthquakes of magnitude 6 or more were there?\nSQL: SELECT COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' AND mag >= 6\n\nQuestion: Earthquakes in Chile\nSQL: SELECT time, mag, place FROM earthquakes_2025 WHERE type = 'earthquake' AND place LIKE '%Chile%'\n\nQuestion: Earthquakes per month\nSQL: SELECT substr(time, 1, 7) AS month, COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' GROUP BY month ORDER BY month",
+  "SQL": "SELECT COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' AND time >= '2024-12-31T23:00' AND time < '2025-01-01T23:00'",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 26,
+  "db_id": "jordskaelv",
+  "question": "How many earthquakes of magnitude 6 or more were there in Indonesia?",
+  "evidence": "earthquakes_2025.time is a timestamp kept as text, such as 2025-12-31T14:26:57.992Z; compare with substr() or strftime().\nearthquakes_2025.magType is one of: mww, mb, ml, mwr, mwb, mw.\nearthquakes_2025.net is one of: us, ak, pr, tx, ci.\nearthquakes_2025.updated is a timestamp kept as text, such as 2026-04-01T22:48:47.040Z; compare with substr() or strftime().\nearthquakes_2025.type is one of: earthquake, landslide.\nearthquakes_2025.status is always 'reviewed'.\nearthquakes_2025.locationSource is one of: us, ak, spec, pr, tx, ci.\nearthquakes_2025.magSource is one of: us, ak, pr, tx, ci.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many earthquakes of magnitude 6 or more were there?\nSQL: SELECT COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' AND mag >= 6\n\nQuestion: Earthquakes in Chile\nSQL: SELECT time, mag, place FROM earthquakes_2025 WHERE type = 'earthquake' AND place LIKE '%Chile%'\n\nQuestion: Earthquakes per month\nSQL: SELECT substr(time, 1, 7) AS month, COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' GROUP BY month ORDER BY month",
+  "SQL": "SELECT COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' AND mag >= 6 AND place LIKE '%Indonesia%'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 27,
+  "db_id": "jordskaelv",
+  "question": "What is the largest number of earthquakes on a single day (UTC) in 2025?",
+  "evidence": "earthquakes_2025.time is a timestamp kept as text, such as 2025-12-31T14:26:57.992Z; compare with substr() or strftime().\nearthquakes_2025.magType is one of: mww, mb, ml, mwr, mwb, mw.\nearthquakes_2025.net is one of: us, ak, pr, tx, ci.\nearthquakes_2025.updated is a timestamp kept as text, such as 2026-04-01T22:48:47.040Z; compare with substr() or strftime().\nearthquakes_2025.type is one of: earthquake, landslide.\nearthquakes_2025.status is always 'reviewed'.\nearthquakes_2025.locationSource is one of: us, ak, spec, pr, tx, ci.\nearthquakes_2025.magSource is one of: us, ak, pr, tx, ci.\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: Earthquakes in Chile\nSQL: SELECT time, mag, place FROM earthquakes_2025 WHERE type = 'earthquake' AND place LIKE '%Chile%'\n\nQuestion: Earthquakes per month\nSQL: SELECT substr(time, 1, 7) AS month, COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' GROUP BY month ORDER BY month\n\nQuestion: The five strongest earthquakes\nSQL: SELECT time, mag, place FROM earthquakes_2025 WHERE type = 'earthquake' ORDER BY mag DESC LIMIT 5",
+  "SQL": "SELECT COUNT(*) FROM earthquakes_2025 WHERE type = 'earthquake' GROUP BY substr(time, 1, 10) ORDER BY 1 DESC LIMIT 1",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 28,
+  "db_id": "nobel",
+  "question": "How many women have won a Nobel Prize?",
+  "evidence": "laureate.born is a date as text (YYYY-MM-DD), from 1647-00-00 to 2007-00-00; use date() or strftime().\nlaureate.died is a date as text (YYYY-MM-DD), from 0000-00-00 to 2026-10-30; use date() or strftime().\nlaureate.gender is one of: male, female, org.\nlaureate.category is one of: physics, chemistry, peace, medicine, literature, economics.\nlaureate.share is one of 1, 2, 3, 4.\nlaureate: mostly empty columns: diedCountry (34%), diedCountryCode (34%), diedCity (35%), overallMotivation (97%).\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many different people have won the Nobel Prize in physics?\nSQL: SELECT COUNT(DISTINCT id) FROM laureate WHERE category = 'physics' AND gender <> 'org'\n\nQuestion: Age of the 2025 laureates in the year of the prize\nSQL: SELECT firstname, surname, year - CAST(substr(born, 1, 4) AS INTEGER) AS age FROM laureate WHERE year = 2025 AND gender <> 'org'\n\nQuestion: Living Nobel laureates by category\nSQL: SELECT category, COUNT(DISTINCT id) FROM laureate WHERE died = '0000-00-00' AND gender <> 'org' GROUP BY category",
+  "SQL": "SELECT COUNT(DISTINCT id) FROM laureate WHERE gender = 'female'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 29,
+  "db_id": "nobel",
+  "question": "How many different organisations have won the Nobel Peace Prize?",
+  "evidence": "laureate.born is a date as text (YYYY-MM-DD), from 1647-00-00 to 2007-00-00; use date() or strftime().\nlaureate.died is a date as text (YYYY-MM-DD), from 0000-00-00 to 2026-10-30; use date() or strftime().\nlaureate.gender is one of: male, female, org.\nlaureate.category is one of: physics, chemistry, peace, medicine, literature, economics.\nlaureate.share is one of 1, 2, 3, 4.\nlaureate: mostly empty columns: diedCountry (34%), diedCountryCode (34%), diedCity (35%), overallMotivation (97%).\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many different people have won the Nobel Prize in physics?\nSQL: SELECT COUNT(DISTINCT id) FROM laureate WHERE category = 'physics' AND gender <> 'org'\n\nQuestion: Age of the 2025 laureates in the year of the prize\nSQL: SELECT firstname, surname, year - CAST(substr(born, 1, 4) AS INTEGER) AS age FROM laureate WHERE year = 2025 AND gender <> 'org'\n\nQuestion: Living Nobel laureates by category\nSQL: SELECT category, COUNT(DISTINCT id) FROM laureate WHERE died = '0000-00-00' AND gender <> 'org' GROUP BY category",
+  "SQL": "SELECT COUNT(DISTINCT id) FROM laureate WHERE gender = 'org' AND category = 'peace'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 30,
+  "db_id": "nobel",
+  "question": "How many laureates have won the Nobel Prize more than once?",
+  "evidence": "laureate.born is a date as text (YYYY-MM-DD), from 1647-00-00 to 2007-00-00; use date() or strftime().\nlaureate.died is a date as text (YYYY-MM-DD), from 0000-00-00 to 2026-10-30; use date() or strftime().\nlaureate.gender is one of: male, female, org.\nlaureate.category is one of: physics, chemistry, peace, medicine, literature, economics.\nlaureate.share is one of 1, 2, 3, 4.\nlaureate: mostly empty columns: diedCountry (34%), diedCountryCode (34%), diedCity (35%), overallMotivation (97%).\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many different people have won the Nobel Prize in physics?\nSQL: SELECT COUNT(DISTINCT id) FROM laureate WHERE category = 'physics' AND gender <> 'org'\n\nQuestion: Living Nobel laureates by category\nSQL: SELECT category, COUNT(DISTINCT id) FROM laureate WHERE died = '0000-00-00' AND gender <> 'org' GROUP BY category\n\nQuestion: Nobel laureates born in Sweden\nSQL: SELECT firstname, surname, year, category FROM laureate WHERE bornCountryCode = 'SE'",
+  "SQL": "SELECT COUNT(*) FROM (SELECT id FROM laureate GROUP BY id HAVING COUNT(*) > 1)",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 31,
+  "db_id": "nobel",
+  "question": "How many of the people who have won a Nobel Prize are still alive?",
+  "evidence": "laureate.born is a date as text (YYYY-MM-DD), from 1647-00-00 to 2007-00-00; use date() or strftime().\nlaureate.died is a date as text (YYYY-MM-DD), from 0000-00-00 to 2026-10-30; use date() or strftime().\nlaureate.gender is one of: male, female, org.\nlaureate.category is one of: physics, chemistry, peace, medicine, literature, economics.\nlaureate.share is one of 1, 2, 3, 4.\nlaureate: mostly empty columns: diedCountry (34%), diedCountryCode (34%), diedCity (35%), overallMotivation (97%).\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many different people have won the Nobel Prize in physics?\nSQL: SELECT COUNT(DISTINCT id) FROM laureate WHERE category = 'physics' AND gender <> 'org'\n\nQuestion: Age of the 2025 laureates in the year of the prize\nSQL: SELECT firstname, surname, year - CAST(substr(born, 1, 4) AS INTEGER) AS age FROM laureate WHERE year = 2025 AND gender <> 'org'\n\nQuestion: Living Nobel laureates by category\nSQL: SELECT category, COUNT(DISTINCT id) FROM laureate WHERE died = '0000-00-00' AND gender <> 'org' GROUP BY category",
+  "SQL": "SELECT COUNT(DISTINCT id) FROM laureate WHERE gender <> 'org' AND died = '0000-00-00'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 32,
+  "db_id": "nobel",
+  "question": "How many Nobel Prizes have gone to people born in what is now Denmark?",
+  "evidence": "laureate.born is a date as text (YYYY-MM-DD), from 1647-00-00 to 2007-00-00; use date() or strftime().\nlaureate.died is a date as text (YYYY-MM-DD), from 0000-00-00 to 2026-10-30; use date() or strftime().\nlaureate.gender is one of: male, female, org.\nlaureate.category is one of: physics, chemistry, peace, medicine, literature, economics.\nlaureate.share is one of 1, 2, 3, 4.\nlaureate: mostly empty columns: diedCountry (34%), diedCountryCode (34%), diedCity (35%), overallMotivation (97%).\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many different people have won the Nobel Prize in physics?\nSQL: SELECT COUNT(DISTINCT id) FROM laureate WHERE category = 'physics' AND gender <> 'org'\n\nQuestion: Nobel laureates born in Sweden\nSQL: SELECT firstname, surname, year, category FROM laureate WHERE bornCountryCode = 'SE'\n\nQuestion: Living Nobel laureates by category\nSQL: SELECT category, COUNT(DISTINCT id) FROM laureate WHERE died = '0000-00-00' AND gender <> 'org' GROUP BY category",
+  "SQL": "SELECT COUNT(*) FROM laureate WHERE bornCountryCode = 'DK'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 33,
+  "db_id": "nobel",
+  "question": "How old was the youngest Nobel laureate in the year of the prize?",
+  "evidence": "laureate.born is a date as text (YYYY-MM-DD), from 1647-00-00 to 2007-00-00; use date() or strftime().\nlaureate.died is a date as text (YYYY-MM-DD), from 0000-00-00 to 2026-10-30; use date() or strftime().\nlaureate.gender is one of: male, female, org.\nlaureate.category is one of: physics, chemistry, peace, medicine, literature, economics.\nlaureate.share is one of 1, 2, 3, 4.\nlaureate: mostly empty columns: diedCountry (34%), diedCountryCode (34%), diedCity (35%), overallMotivation (97%).\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: Age of the 2025 laureates in the year of the prize\nSQL: SELECT firstname, surname, year - CAST(substr(born, 1, 4) AS INTEGER) AS age FROM laureate WHERE year = 2025 AND gender <> 'org'\n\nQuestion: How many different people have won the Nobel Prize in physics?\nSQL: SELECT COUNT(DISTINCT id) FROM laureate WHERE category = 'physics' AND gender <> 'org'\n\nQuestion: Living Nobel laureates by category\nSQL: SELECT category, COUNT(DISTINCT id) FROM laureate WHERE died = '0000-00-00' AND gender <> 'org' GROUP BY category",
+  "SQL": "SELECT MIN(year - CAST(substr(born, 1, 4) AS INTEGER)) FROM laureate WHERE gender <> 'org'",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 34,
+  "db_id": "nobel",
+  "question": "In how many years was the Nobel Prize in chemistry shared by exactly three laureates?",
+  "evidence": "laureate.born is a date as text (YYYY-MM-DD), from 1647-00-00 to 2007-00-00; use date() or strftime().\nlaureate.died is a date as text (YYYY-MM-DD), from 0000-00-00 to 2026-10-30; use date() or strftime().\nlaureate.gender is one of: male, female, org.\nlaureate.category is one of: physics, chemistry, peace, medicine, literature, economics.\nlaureate.share is one of 1, 2, 3, 4.\nlaureate: mostly empty columns: diedCountry (34%), diedCountryCode (34%), diedCity (35%), overallMotivation (97%).\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many different people have won the Nobel Prize in physics?\nSQL: SELECT COUNT(DISTINCT id) FROM laureate WHERE category = 'physics' AND gender <> 'org'\n\nQuestion: Living Nobel laureates by category\nSQL: SELECT category, COUNT(DISTINCT id) FROM laureate WHERE died = '0000-00-00' AND gender <> 'org' GROUP BY category\n\nQuestion: Nobel laureates born in Sweden\nSQL: SELECT firstname, surname, year, category FROM laureate WHERE bornCountryCode = 'SE'",
+  "SQL": "SELECT COUNT(*) FROM (SELECT year FROM laureate WHERE category = 'chemistry' GROUP BY year HAVING COUNT(*) = 3)",
+  "difficulty": "moderate"
+ },
+ {
+  "question_id": 35,
+  "db_id": "nobel",
+  "question": "In how many years from 1901 to 2026 was no Nobel Peace Prize awarded?",
+  "evidence": "laureate.born is a date as text (YYYY-MM-DD), from 1647-00-00 to 2007-00-00; use date() or strftime().\nlaureate.died is a date as text (YYYY-MM-DD), from 0000-00-00 to 2026-10-30; use date() or strftime().\nlaureate.gender is one of: male, female, org.\nlaureate.category is one of: physics, chemistry, peace, medicine, literature, economics.\nlaureate.share is one of 1, 2, 3, 4.\nlaureate: mostly empty columns: diedCountry (34%), diedCountryCode (34%), diedCity (35%), overallMotivation (97%).\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many different people have won the Nobel Prize in physics?\nSQL: SELECT COUNT(DISTINCT id) FROM laureate WHERE category = 'physics' AND gender <> 'org'\n\nQuestion: Age of the 2025 laureates in the year of the prize\nSQL: SELECT firstname, surname, year - CAST(substr(born, 1, 4) AS INTEGER) AS age FROM laureate WHERE year = 2025 AND gender <> 'org'\n\nQuestion: Living Nobel laureates by category\nSQL: SELECT category, COUNT(DISTINCT id) FROM laureate WHERE died = '0000-00-00' AND gender <> 'org' GROUP BY category",
+  "SQL": "WITH RECURSIVE y(n) AS (SELECT 1901 UNION ALL SELECT n + 1 FROM y WHERE n < 2026) SELECT COUNT(*) FROM y WHERE n NOT IN (SELECT year FROM laureate WHERE category = 'peace')",
+  "difficulty": "challenging"
+ },
+ {
+  "question_id": 36,
+  "db_id": "nobel",
+  "question": "How many Nobel Prizes in economics have gone to women?",
+  "evidence": "laureate.born is a date as text (YYYY-MM-DD), from 1647-00-00 to 2007-00-00; use date() or strftime().\nlaureate.died is a date as text (YYYY-MM-DD), from 0000-00-00 to 2026-10-30; use date() or strftime().\nlaureate.gender is one of: male, female, org.\nlaureate.category is one of: physics, chemistry, peace, medicine, literature, economics.\nlaureate.share is one of 1, 2, 3, 4.\nlaureate: mostly empty columns: diedCountry (34%), diedCountryCode (34%), diedCity (35%), overallMotivation (97%).\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many different people have won the Nobel Prize in physics?\nSQL: SELECT COUNT(DISTINCT id) FROM laureate WHERE category = 'physics' AND gender <> 'org'\n\nQuestion: Living Nobel laureates by category\nSQL: SELECT category, COUNT(DISTINCT id) FROM laureate WHERE died = '0000-00-00' AND gender <> 'org' GROUP BY category\n\nQuestion: Nobel laureates born in Sweden\nSQL: SELECT firstname, surname, year, category FROM laureate WHERE bornCountryCode = 'SE'",
+  "SQL": "SELECT COUNT(*) FROM laureate WHERE category = 'economics' AND gender = 'female'",
+  "difficulty": "simple"
+ },
+ {
+  "question_id": 37,
+  "db_id": "nobel",
+  "question": "Which university or institute was the affiliation for the most Nobel Prizes in physics?",
+  "evidence": "laureate.born is a date as text (YYYY-MM-DD), from 1647-00-00 to 2007-00-00; use date() or strftime().\nlaureate.died is a date as text (YYYY-MM-DD), from 0000-00-00 to 2026-10-30; use date() or strftime().\nlaureate.gender is one of: male, female, org.\nlaureate.category is one of: physics, chemistry, peace, medicine, literature, economics.\nlaureate.share is one of 1, 2, 3, 4.\nlaureate: mostly empty columns: diedCountry (34%), diedCountryCode (34%), diedCity (35%), overallMotivation (97%).\nQueries the user checked as correct, for similar questions (adapt them to this question):\n\nQuestion: How many different people have won the Nobel Prize in physics?\nSQL: SELECT COUNT(DISTINCT id) FROM laureate WHERE category = 'physics' AND gender <> 'org'\n\nQuestion: Living Nobel laureates by category\nSQL: SELECT category, COUNT(DISTINCT id) FROM laureate WHERE died = '0000-00-00' AND gender <> 'org' GROUP BY category\n\nQuestion: Nobel laureates born in Sweden\nSQL: SELECT firstname, surname, year, category FROM laureate WHERE bornCountryCode = 'SE'",
+  "SQL": "SELECT name FROM laureate WHERE category = 'physics' AND name IS NOT NULL GROUP BY name ORDER BY COUNT(*) DESC LIMIT 1",
+  "difficulty": "moderate"
+ }
+]

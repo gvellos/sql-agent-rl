@@ -47,6 +47,9 @@ DATASETS = {
     "realworld-saved": ("data/realworld/questions_saved.json", "data/realworld/databases"),
     "realworld-autosaved": ("data/realworld/questions_autosaved.json", "data/realworld/databases"),
     "realworld-bothsaved": ("data/realworld/questions_bothsaved.json", "data/realworld/databases"),
+    # a fresh set, written before the suggested notes or any model saw its files (scripts/make_fresh.py)
+    **{f"fresh{v}": (f"data/fresh/questions{v.replace('-', '_')}.json", "data/fresh/databases")
+       for v in ("", "-notes", "-autonotes", "-bothnotes", "-saved", "-autosaved", "-bothsaved")},
     "bird-1106": ("data/bird/dev_20251106/dev.json", "data/bird/dev/dev_databases"),
 }
 

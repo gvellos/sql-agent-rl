@@ -21,7 +21,8 @@ own CSV, Excel or SQLite files, and a **Kubernetes** deployment.
 > On 97 questions about public files imported like your own, notes drafted from the data raise Qwen3.5-4B
 > from 67% to 80%, and 85% with the user's own notes added. [Details](#notes-suggested-from-the-data-97-questions)
 > Queries the user saved as correct, given as examples for similar questions, take it to 90%.
-> [Details](#saved-queries-as-examples)
+> [Details](#saved-queries-as-examples). On a fresh test, written before either feature saw its files, the
+> same two take it from 47% to 76%. [Details](#a-fresh-test-38-questions-written-first)
 
 ## How it works
 
@@ -377,6 +378,40 @@ one attempt:
   tables, and about a dozen are saved per database; with fewer, or less similar ones, expect less. A wrong query
   saved as correct would be repeated, so the app lists saved queries where they can be removed.
 
+### A fresh test (38 questions, written first)
+
+The two results above were measured on files the features were built around. So a fresh test
+([`scripts/make_fresh.py`](scripts/make_fresh.py), `--data fresh*`): four new files from four new publishers, each
+awkward in its own way. Statistics Denmark's deaths by cause, age and sex (totals in all three columns), Eurostat's
+tourist nights as downloaded (five codes in one column, a column per month, estimates written as `16736709 e`),
+the USGS list of 2025 earthquakes (UTC times as text, a landslide among them) and the Nobel laureates (one row per
+prize, not per person; `0000-00-00` for still alive). **In this order:** the questions and their answers, the
+owner's notes, and 16 saved queries written as a user's own earlier questions (not the test questions, and none of
+them right if copied as it is) were all written first; then the suggester ran on these files for the first time,
+unchanged, and then the model. Qwen3.5-4B, schema shown, one attempt:
+
+| 38 questions | Without saved queries | With saved queries |
+|---|---|---|
+| No notes | 18 (47%) | **27 (71%)**: 11 won, 2 lost, p = 0.02 |
+| Notes suggested from the data | 24 (63%): 8 won, 2 lost, p = 0.11 | **29 (76%)**: against no help, 13 won, 2 lost, p = 0.007 |
+| Notes written by the data's owner | 21 (55%) | |
+| Both kinds of notes | 22 (58%) | 25 (66%) |
+
+- **The direction holds on data nobody tuned for**: suggested notes and saved queries together go from 18 to 29
+  of 38, and the two Statistics Denmark/Eurostat files from 4 to 13 of 19. The test is harder than the 97
+  questions (47% with no help, against 67%), and with 38 questions only the larger gains are clearly real.
+- **Saved queries help most**, as before (+9, p = 0.02): the model copies how earlier questions were asked of
+  this table, such as which rows are totals and how to add up month columns.
+- **The suggester has gaps on new layouts**: it found the totals in all three columns of the deaths table, the text
+  timestamps and the landslide, but said nothing about the Eurostat file: its month columns are written
+  `_2025_07`, which it doesn't know (only `2025M07`), and the estimates (`16736709 e`) are 3 of 27 values in their
+  columns, too few to be noted. It was left unchanged for this test.
+- **Longer notes are not always better here**: with the owner's notes the model explored more and ran out of turns
+  on 9 of 38 questions (5 with none), so it gained less than on the 97 questions.
+- **What still fails** is mostly totals in several columns: told in a note that `ÅRSAG`, `ALDER` and `KØN` each
+  have a total row, the model still sums over all of them, or takes `I ALT` when asked about one cause without
+  looking up the cause names. Only the deaths table stays low (4–5 of 10 at best).
+
 ### When to trust it
 
 Ask several times, run every submitted query, and keep the result most attempts agree on
@@ -489,6 +524,8 @@ Next, in this order:
     ([details](#notes-suggested-from-the-data-97-questions))
   - [x] saved queries as examples for similar questions: 78 → 87 of 97 with suggested notes
     ([details](#saved-queries-as-examples))
+  - [x] a fresh test written before the features saw its files: 47% → 76% with both
+    ([details](#a-fresh-test-38-questions-written-first))
   - [ ] ask a clarifying question when the attempts disagree
 - [ ] **4. Model registry with a promotion gate**: every new model gets the same evaluation jobs, and replaces
   the served one only if it is significantly better (MLflow), as Qwen3.5-4B replaced our model by hand

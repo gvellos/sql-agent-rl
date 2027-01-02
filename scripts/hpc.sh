@@ -102,7 +102,8 @@ upload_code() {
   CODE="$BASE/code/$1"
   (cd "$HERE/.." && git ls-files -co --exclude-standard -z | COPYFILE_DISABLE=1 tar --no-xattrs -czf - --null -T -) \
     | remote "mkdir -p '$CODE' && tar -xzf - -C '$CODE' && mkdir -p '$CODE/data' && ln -sfn '$BASE/data/bird' '$CODE/data/bird' \
-            && mkdir -p '$BASE/data/realworld/databases' && ln -sfn '$BASE/data/realworld/databases' '$CODE/data/realworld/databases'"
+            && mkdir -p '$BASE/data/realworld/databases' && ln -sfn '$BASE/data/realworld/databases' '$CODE/data/realworld/databases' \
+            && mkdir -p '$BASE/data/fresh/databases' '$CODE/data/fresh' && ln -sfn '$BASE/data/fresh/databases' '$CODE/data/fresh/databases'"
 }
 remote_base() {
   BASE=$(remote 'cat $HOME/.sql-agent-rl/base 2>/dev/null') || true

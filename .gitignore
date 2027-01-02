@@ -11,6 +11,8 @@ data/*
 !data/toy/
 !data/realworld/
 data/realworld/databases/
+!data/fresh/
+data/fresh/databases/
 
 # Outputs
 runs/
