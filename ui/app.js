@@ -362,7 +362,7 @@ function newRun(body) {
   };
 }
 
-// Agreement between attempts: measured on the benchmark (README, "When to trust it").
+// Agreement between attempts: measured on the benchmark (docs/results.md, "When to trust it").
 function agreement(a) {
   if (!(a.attempts > 1)) return null;
   if (a.agree === a.attempts) return [`All ${a.attempts} attempts agree`, "good"];

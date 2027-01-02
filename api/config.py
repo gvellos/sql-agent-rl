@@ -10,7 +10,7 @@ SQL_AGENT_ALLOWED_HOSTS  with a workspace: host names the app answers to (defaul
 SQL_AGENT_MODELS    JSON {"<name>": {"model": "<served name>", "base_url": "...", "think": false}}
                     (default: Qwen3.5-4B with thinking off on the vLLM server at OPENAI_BASE_URL,
                     as `scripts/hpc.sh serve-app` starts it; our trained grpo-v3 needs its own
-                    server, see the README)
+                    server, see docs/guide.md)
 SQL_AGENT_EXAMPLES  question files (BIRD format) separated by ':'; a few of their questions are
                     offered in the UI, and the answer is checked against their reference SQL
                     (default: BIRD dev, the real-world test and the toy questions)
@@ -44,7 +44,7 @@ class ModelConfig:
     temperature: float = 0.0
 
 
-# Qwen3.5-4B, untrained, matched or beat our GRPO-trained Qwen3-4B (README, "Which model the app uses").
+# Qwen3.5-4B, untrained, matched or beat our GRPO-trained Qwen3-4B (docs/guide.md, "Which model the app uses").
 DEFAULT_MODELS = {
     "qwen3.5-4b": {"model": "qwen3.5-4b", "description": "Qwen3.5-4B (open, Apache 2.0), thinking off"},
 }

@@ -187,4 +187,4 @@ python scripts/make_realworld.py && python scripts/make_fresh.py   # rebuild the
 python scripts/make_report_charts.py                                # the charts in this report
 ```
 
-Details, every table and the commands for each number are in the [README](../README.md).
+Every table is in the [detailed results](results.md), and the commands for each number in the [guide](guide.md).

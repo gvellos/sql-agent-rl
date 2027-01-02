@@ -1,4 +1,4 @@
-"""Draw the charts of docs/report.md as plain SVG (no plotting library), from the numbers in the README.
+"""Draw the charts of docs/report.md as plain SVG (no plotting library), from the numbers in docs/results.md.
 
     python scripts/make_report_charts.py     # writes docs/bird-accuracy.svg, real-files.svg, agreement.svg
 """
@@ -34,7 +34,7 @@ def hbar(x0: float, y: float, w: float, h: float, color: str) -> str:
 
 
 def bird_accuracy() -> str:
-    rows = [   # (group, label, accuracy, colour); README: GRPO training, gains without training, Qwen3.5-4B
+    rows = [   # (group, label, accuracy, colour); docs/results.md: GRPO training, gains without training, Qwen3.5-4B
         ("Qwen3-4B (base model of the training)", "untrained", 31.4, BLUE),
         (None, "+ GRPO (grpo-v3-binary, step 110)", 47.9, BLUE),
         (None, "+ GRPO, every table shown", 51.4, BLUE),
@@ -72,7 +72,7 @@ def bird_accuracy() -> str:
 
 def real_files() -> str:
     steps = ["No help", "+ notes suggested from the data", "+ saved queries"]
-    series = [   # README: notes suggested from the data (97), saved queries, a fresh test (38)
+    series = [   # docs/results.md: notes suggested from the data (97), saved queries, a fresh test (38)
         ("97 questions, 7 public files", [65 / 97, 78 / 97, 87 / 97], BLUE),
         ("38 fresh questions, 4 new files", [18 / 38, 24 / 38, 29 / 38], ORANGE),
     ]
@@ -104,7 +104,7 @@ def real_files() -> str:
 
 def agreement() -> str:
     rows = [("5 of 5", 47, 85), ("4 of 5", 16, 67), ("3 of 5", 15, 46), ("2 of 5", 11, 38), ("1 of 5", 9, 27),
-            ("no answer", 2, 0)]   # README: when to trust it (Qwen3.5-4B, schema shown, 5 attempts, BIRD dev)
+            ("no answer", 2, 0)]   # docs/results.md: when to trust it (Qwen3.5-4B, schema shown, 5 attempts, BIRD dev)
     width, left, right, bar_h, gap = 820, 250, 60, 22, 10
     scale = (width - left - right) / 100
     body, y = ['<text class="g" x="20" y="74">Attempts that agree</text>',

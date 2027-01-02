@@ -1,7 +1,7 @@
 """Ask several times and keep the answer most attempts agree on.
 
 Two attempts agree when their queries return the same rows, however the SQL is written. How many
-agree is also the best sign we have of whether to trust the answer (README, "When to trust it").
+agree is also the best sign we have of whether to trust the answer (docs/results.md, "When to trust it").
 """
 
 from __future__ import annotations
