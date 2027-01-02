@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="428" viewBox="0 0 820 428" role="img" aria-label="BIRD dev: share of questions answered correctly">
+<style>text { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #191919; } .t { font-size: 15px; font-weight: 600; } .s, .tick { font-size: 12px; fill: #666666; } .l { font-size: 12.5px; } .v { font-size: 12.5px; font-weight: 600; } .g { font-size: 12px; font-weight: 600; fill: #666666; }</style>
+<rect width="820" height="428" fill="#ffffff"/>
+<text class="t" x="20" y="28">BIRD dev: share of questions answered correctly</text>
+<text class="s" x="20" y="47">1,533 questions on 11 databases never seen in training; agent with tools, thinking off unless noted</text>
+<line x1="300.0" y1="70" x2="300.0" y2="394" stroke="#e6e6e6"/>
+<text class="tick" x="300.0" y="410" text-anchor="middle">0%</text>
+<line x1="365.7142857142857" y1="70" x2="365.7142857142857" y2="394" stroke="#e6e6e6"/>
+<text class="tick" x="365.7142857142857" y="410" text-anchor="middle">10%</text>
+<line x1="431.42857142857144" y1="70" x2="431.42857142857144" y2="394" stroke="#e6e6e6"/>
+<text class="tick" x="431.42857142857144" y="410" text-anchor="middle">20%</text>
+<line x1="497.1428571428571" y1="70" x2="497.1428571428571" y2="394" stroke="#e6e6e6"/>
+<text class="tick" x="497.1428571428571" y="410" text-anchor="middle">30%</text>
+<line x1="562.8571428571429" y1="70" x2="562.8571428571429" y2="394" stroke="#e6e6e6"/>
+<text class="tick" x="562.8571428571429" y="410" text-anchor="middle">40%</text>
+<line x1="628.5714285714286" y1="70" x2="628.5714285714286" y2="394" stroke="#e6e6e6"/>
+<text class="tick" x="628.5714285714286" y="410" text-anchor="middle">50%</text>
+<line x1="694.2857142857142" y1="70" x2="694.2857142857142" y2="394" stroke="#e6e6e6"/>
+<text class="tick" x="694.2857142857142" y="410" text-anchor="middle">60%</text>
+<line x1="760.0" y1="70" x2="760.0" y2="394" stroke="#e6e6e6"/>
+<text class="tick" x="760.0" y="410" text-anchor="middle">70%</text>
+<text class="g" x="20" y="88">Qwen3-4B (base model of the training)</text>
+<text class="l" x="32" y="110.5">untrained</text>
+<path d="M300,96 H502.34285714285716 Q506.34285714285716,96 506.34285714285716,100 V112 Q506.34285714285716,116 502.34285714285716,116 H300 Z" fill="#257de0"/>
+<text class="v" x="512.3428571428572" y="110.5">31.4%</text>
+<text class="l" x="32" y="138.5">+ GRPO (grpo-v3-binary, step 110)</text>
+<path d="M300,124 H610.7714285714285 Q614.7714285714285,124 614.7714285714285,128 V140 Q614.7714285714285,144 610.7714285714285,144 H300 Z" fill="#257de0"/>
+<text class="v" x="620.7714285714285" y="138.5">47.9%</text>
+<text class="l" x="32" y="166.5">+ GRPO, every table shown</text>
+<path d="M300,152 H633.7714285714285 Q637.7714285714285,152 637.7714285714285,156 V168 Q637.7714285714285,172 633.7714285714285,172 H300 Z" fill="#257de0"/>
+<text class="v" x="643.7714285714285" y="166.5">51.4%</text>
+<text class="l" x="32" y="194.5">+ GRPO, every table shown, 5 attempts</text>
+<path d="M300,180 H664.0 Q668.0,180 668.0,184 V196 Q668.0,200 664.0,200 H300 Z" fill="#257de0"/>
+<text class="v" x="674.0" y="194.5">56.0%</text>
+<text class="g" x="20" y="236">Qwen3-32B, 8× larger</text>
+<text class="l" x="32" y="258.5">untrained, thinking on</text>
+<path d="M300,244 H652.8285714285714 Q656.8285714285714,244 656.8285714285714,248 V260 Q656.8285714285714,264 652.8285714285714,264 H300 Z" fill="#f47230"/>
+<text class="v" x="662.8285714285714" y="258.5">54.3%</text>
+<text class="g" x="20" y="300">Qwen3.5-4B (newer base model, March 2026)</text>
+<text class="l" x="32" y="322.5">untrained</text>
+<path d="M300,308 H659.4 Q663.4,308 663.4,312 V324 Q663.4,328 659.4,328 H300 Z" fill="#00b894"/>
+<text class="v" x="669.4" y="322.5">55.3%</text>
+<text class="l" x="32" y="350.5">every table shown</text>
+<path d="M300,336 H679.1142857142856 Q683.1142857142856,336 683.1142857142856,340 V352 Q683.1142857142856,356 679.1142857142856,356 H300 Z" fill="#00b894"/>
+<text class="v" x="689.1142857142856" y="350.5">58.3%</text>
+<text class="l" x="32" y="378.5">every table shown, 5 attempts</text>
+<path d="M300,364 H715.9142857142857 Q719.9142857142857,364 719.9142857142857,368 V380 Q719.9142857142857,384 715.9142857142857,384 H300 Z" fill="#00b894"/>
+<text class="v" x="725.9142857142857" y="378.5">63.9%</text>
+</svg>

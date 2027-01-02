@@ -4,25 +4,16 @@ A **small open LLM trained with reinforcement learning (GRPO)** to answer questi
 it explores the tables, tests its queries and submits SQL. With an app to ask questions about your
 own CSV, Excel or SQLite files, and a **Kubernetes** deployment.
 
-> **Result:** GRPO on one GPU lifts Qwen3-4B from 31.4% to 46.9% on the full BIRD dev set (11 databases
-> never seen in training), level with an untrained Qwen3-32B (47.2%) in the same mode, thinking off.
-> On the 1,333 questions that played no part in choosing the checkpoint: 31.2% → 45.9%.
->
-> **Without more training:** showing the model every table from the start and voting over 5 attempts
-> raises it to **56.0%**, level with the 32B thinking at length (54.3%, p = 0.18). [Details](#gains-without-training)
->
-> **A newer base model did better, untrained:** Qwen3.5-4B (March 2026) gets 55.3% in the same setup, 58.3%
-> with the schema shown, and **63.9%** with the schema and 5 attempts, ahead of everything trained here.
-> **The app therefore uses it.**
-> [Details](#a-newer-base-model-qwen35-4b)
->
-> **In practice:** a single answer is wrong about half the time on this benchmark. The app therefore
-> always shows the SQL, and can ask several times and [show how far the attempts agree](#when-to-trust-it).
-> On 97 questions about public files imported like your own, notes drafted from the data raise Qwen3.5-4B
-> from 67% to 80%, and 85% with the user's own notes added. [Details](#notes-suggested-from-the-data-97-questions)
-> Queries the user saved as correct, given as examples for similar questions, take it to 90%.
-> [Details](#saved-queries-as-examples). On a fresh test, written before either feature saw its files, the
-> same two take it from 47% to 76%. [Details](#a-fresh-test-38-questions-written-first)
+**[Read the report](docs/report.md)**: what worked, what didn't, and why the app ended up using a newer
+untrained model.
+
+| | Result |
+|---|---|
+| **GRPO on one GPU** | Qwen3-4B from 31.4% to **46.9%** on the full BIRD dev set (11 databases never seen in training), level with Qwen3-32B in the same mode. [Details](#grpo-training-full-bird-dev-1533-questions-scored-thinking-off) |
+| **No more training** | Every table shown up front and 5 attempts voting: **56.0%**, level with the 32B thinking at length (54.3%). [Details](#gains-without-training) |
+| **A newer base model** | Qwen3.5-4B, untrained: 55.3%, and **63.9%** with the schema and 5 attempts, ahead of everything trained here. **The app uses it.** [Details](#a-newer-base-model-qwen35-4b) |
+| **Your own files** | Notes drafted from the data and queries the user saved as correct: **67% → 90%** on 97 questions about public files, **47% → 76%** on a fresh test written before the features saw its files. [Details](#notes-suggested-from-the-data-97-questions) |
+| **When to trust it** | When 5 attempts agree, the answer is right **85%** of the time; the app shows the SQL and how far attempts agree. [Details](#when-to-trust-it) |
 
 ## How it works
 
@@ -681,6 +672,7 @@ Each eval run writes `runs/eval/<run>/traces.jsonl` (full agent traces) and `sum
 |---|---|
 | `sql_agent/env.py` | the agent's tools; their SQL runs on an executor (`sql_agent/executor.py`): a local file, or the sandbox service |
 | `sql_agent/importer.py`, `sql_agent/workspace.py` | your own files: CSV / Excel / SQLite to a database, and the notes for the model |
+| `sql_agent/profile.py`, `sql_agent/saved.py` | notes suggested from the data, and saved queries chosen as examples for a question |
 | `sql_agent/vote.py` | several attempts, and the vote on their results |
 | `sql_agent/reward.py` | execution-match reward + shaped RL reward |
 | `sql_agent/agent.py` | provider-agnostic multi-turn agent loop |
@@ -693,6 +685,8 @@ Each eval run writes `runs/eval/<run>/traces.jsonl` (full agent traces) and `sum
 | `training/` | GRPO: token-level rollouts with the same agent loop, group advantages, LoRA trainer |
 | `deploy/k8s/`, `deploy/docker/` | Kubernetes manifests and the two container images (`scripts/k8s.sh` runs them locally) |
 | `data/toy/` | small deterministic test database |
+| `scripts/make_realworld.py`, `scripts/make_fresh.py` | the real-world tests: public files imported like your own, questions and answers |
+| `docs/report.md`, `scripts/make_report_charts.py` | the write-up, and the script that draws its charts |
 
 ## Data
 

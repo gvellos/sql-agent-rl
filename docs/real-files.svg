@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="380" viewBox="0 0 820 380" role="img" aria-label="Your own files: context matters more than the model">
+<style>text { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #191919; } .t { font-size: 15px; font-weight: 600; } .s, .tick { font-size: 12px; fill: #666666; } .l { font-size: 12.5px; } .v { font-size: 12.5px; font-weight: 600; } .g { font-size: 12px; font-weight: 600; fill: #666666; }</style>
+<rect width="820" height="380" fill="#ffffff"/>
+<text class="t" x="20" y="28">Your own files: context matters more than the model</text>
+<text class="s" x="20" y="47">Qwen3.5-4B, schema shown, one attempt; each question gets the saved queries of other questions</text>
+<line x1="100" y1="320.0" x2="600.0" y2="320.0" stroke="#e6e6e6"/>
+<text class="tick" x="90" y="324.0" text-anchor="end">40%</text>
+<line x1="100" y1="280.0" x2="600.0" y2="280.0" stroke="#e6e6e6"/>
+<text class="tick" x="90" y="284.0" text-anchor="end">50%</text>
+<line x1="100" y1="240.0" x2="600.0" y2="240.0" stroke="#e6e6e6"/>
+<text class="tick" x="90" y="244.0" text-anchor="end">60%</text>
+<line x1="100" y1="200.00000000000003" x2="600.0" y2="200.00000000000003" stroke="#e6e6e6"/>
+<text class="tick" x="90" y="204.00000000000003" text-anchor="end">70%</text>
+<line x1="100" y1="159.99999999999997" x2="600.0" y2="159.99999999999997" stroke="#e6e6e6"/>
+<text class="tick" x="90" y="163.99999999999997" text-anchor="end">80%</text>
+<line x1="100" y1="120.0" x2="600.0" y2="120.0" stroke="#e6e6e6"/>
+<text class="tick" x="90" y="124.0" text-anchor="end">90%</text>
+<line x1="100" y1="80.0" x2="600.0" y2="80.0" stroke="#e6e6e6"/>
+<text class="tick" x="90" y="84.0" text-anchor="end">100%</text>
+<text class="tick" x="130.0" y="342" text-anchor="middle">No help</text>
+<text class="tick" x="360.0" y="342" text-anchor="middle">+ notes suggested from the data</text>
+<text class="tick" x="590.0" y="342" text-anchor="middle">+ saved queries</text>
+<polyline points="130.0,211.95876288659798 360.0,158.3505154639175 590.0,121.23711340206185" fill="none" stroke="#257de0" stroke-width="2"/>
+<circle cx="130.0" cy="211.95876288659798" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text class="v" x="130.0" y="200.95876288659798" text-anchor="middle">67%</text>
+<circle cx="360.0" cy="158.3505154639175" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text class="v" x="360.0" y="147.3505154639175" text-anchor="middle">80%</text>
+<circle cx="590.0" cy="121.23711340206185" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text class="v" x="590.0" y="110.23711340206185" text-anchor="middle">90%</text>
+<text class="l" x="604.0" y="125.23711340206185">97 questions, 7 public files</text>
+<polyline points="130.0,290.5263157894737 360.0,227.36842105263162 590.0,174.73684210526312" fill="none" stroke="#f47230" stroke-width="2"/>
+<circle cx="130.0" cy="290.5263157894737" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text class="v" x="130.0" y="279.5263157894737" text-anchor="middle">47%</text>
+<circle cx="360.0" cy="227.36842105263162" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text class="v" x="360.0" y="216.36842105263162" text-anchor="middle">63%</text>
+<circle cx="590.0" cy="174.73684210526312" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text class="v" x="590.0" y="163.73684210526312" text-anchor="middle">76%</text>
+<text class="l" x="604.0" y="178.73684210526312">38 fresh questions, 4 new files</text>
+</svg>
